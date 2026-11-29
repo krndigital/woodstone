@@ -31,24 +31,7 @@ class DashboardController extends Controller
         /** @var User $user */
         $user = $request->user();
         if (! $user->hasPermission(Permission::ViewDashboard)) {
-            // How bills were paid: Cash only, QR only, Cash + QR, … (split / mixed payments).
-        $byBill = [];
-        foreach (DB::table('bill_payments')->join('bills', 'bills.id', '=', 'bill_payments.bill_id')->whereBetween('bills.created_at', $period->between())->get(['bills.id', 'bill_payments.method', 'bill_payments.amount']) as $r) {
-            $byBill[(int) $r->id]['methods'][(string) $r->method] = true;
-            $byBill[(int) $r->id]['amount'] = ($byBill[(int) $r->id]['amount'] ?? 0) + Money::toPaisa((string) $r->amount);
-        }
-        $order = ['cash', 'qr', 'card', 'bank', 'due', 'points', 'advance'];
-        $ways = [];
-        foreach ($byBill as $b) {
-            $used = array_values(array_filter($order, fn (string $m): bool => isset($b['methods'][$m])));
-            $label = implode(' + ', array_map(fn (string $m): string => PaymentMethod::from($m)->label(), $used)).(count($used) === 1 ? ' only' : '');
-            $ways[$label] ??= ['label' => $label, 'bills' => 0, 'amount' => 0, 'mixed' => count($used) > 1];
-            $ways[$label]['bills']++;
-            $ways[$label]['amount'] += $b['amount'];
-        }
-        usort($ways, fn (array $a, array $b): int => $b['amount'] <=> $a['amount']);
-
-        return Inertia::render('Dashboard', ['owner' => null]);
+            return Inertia::render('Dashboard', ['owner' => null]);
         }
 
         $range = $request->query('range') === 'month' ? 'month' : 'today';
@@ -76,6 +59,23 @@ class DashboardController extends Controller
         foreach (DB::table('bill_payments')->join('bills', 'bills.id', '=', 'bill_payments.bill_id')->whereBetween('bills.created_at', $period->between())->groupBy('bill_payments.method')->selectRaw('bill_payments.method as method, SUM(bill_payments.amount) as total')->get() as $m) {
             $mix[(string) $m->method] = Money::fromDbSum($m->total);
         }
+
+        // How bills were paid: Cash only, QR only, Cash + QR, … (split / mixed payments).
+        $byBill = [];
+        foreach (DB::table('bill_payments')->join('bills', 'bills.id', '=', 'bill_payments.bill_id')->whereBetween('bills.created_at', $period->between())->get(['bills.id', 'bill_payments.method', 'bill_payments.amount']) as $r) {
+            $byBill[(int) $r->id]['methods'][(string) $r->method] = true;
+            $byBill[(int) $r->id]['amount'] = ($byBill[(int) $r->id]['amount'] ?? 0) + Money::toPaisa((string) $r->amount);
+        }
+        $order = ['cash', 'qr', 'card', 'bank', 'due', 'points', 'advance'];
+        $ways = [];
+        foreach ($byBill as $b) {
+            $used = array_values(array_filter($order, fn (string $m): bool => isset($b['methods'][$m])));
+            $label = implode(' + ', array_map(fn (string $m): string => PaymentMethod::from($m)->label(), $used)).(count($used) === 1 ? ' only' : '');
+            $ways[$label] ??= ['label' => $label, 'bills' => 0, 'amount' => 0, 'mixed' => count($used) > 1];
+            $ways[$label]['bills']++;
+            $ways[$label]['amount'] += $b['amount'];
+        }
+        usort($ways, fn (array $a, array $b): int => $b['amount'] <=> $a['amount']);
 
         return Inertia::render('Dashboard', [
             'owner' => [
