@@ -90,6 +90,21 @@ onMounted(() => {
                 '_blank',
                 'width=380,height=700',
             );
+        // Separate bills: one print window per bill.
+        const ids = (event as CustomEvent).detail?.flash?.printBills as
+            | number[]
+            | undefined;
+        ids?.forEach((b, i) =>
+            setTimeout(
+                () =>
+                    window.open(
+                        BillController.print(b).url,
+                        `bill-${b}`,
+                        'width=380,height=700',
+                    ),
+                i * 600,
+            ),
+        );
     });
     timer = setInterval(
         () => !document.hidden && router.reload({ only: ['tables', 'orders'] }),

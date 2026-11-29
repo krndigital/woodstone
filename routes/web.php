@@ -119,6 +119,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [BillController::class, 'index'])->name('index');
         Route::get('orders/{order}', [BillController::class, 'checkout'])->name('checkout');
         Route::post('orders/{order}/settle', [BillController::class, 'settle'])->middleware('throttle:20,1')->name('settle');
+        Route::post('orders/{order}/settle-separately', [BillController::class, 'settleSeparately'])->middleware('throttle:20,1')->name('settle-separately');
         Route::get('bills/{bill}/print', [BillController::class, 'print'])->name('bills.print');
         Route::post('bills/{bill}/return', [BillController::class, 'returnSale'])->middleware('throttle:10,1')->name('bills.return');
     });

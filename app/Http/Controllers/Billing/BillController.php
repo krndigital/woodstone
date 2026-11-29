@@ -6,12 +6,14 @@ namespace App\Http\Controllers\Billing;
 
 use App\Actions\Billing\ReturnSale;
 use App\Actions\Billing\SettleOrder;
+use App\Actions\Billing\SettleSeparately;
 use App\Enums\OrderItemStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Billing\ReturnSaleRequest;
 use App\Http\Requests\Billing\SettleRequest;
+use App\Http\Requests\Billing\SettleSeparateRequest;
 use App\Models\Bill;
 use App\Models\BillPayment;
 use App\Models\LedgerEntry;
@@ -162,6 +164,23 @@ class BillController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Bill :number paid.', ['number' => $bill->number])]);
         if (Settings::bool('auto_print')) {
             Inertia::flash('printBill', $bill->id);
+        }
+
+        return to_route('pos.index');
+    }
+
+    /**
+     * Separate bills for one table or cabin: each person gets their own bill number (FR-4.5).
+     */
+    public function settleSeparately(SettleSeparateRequest $request, Order $order, SettleSeparately $action): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $bills = $action->handle($order, $user, $request->parts(), $request->approval());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':n separate bills paid: :numbers.', ['n' => count($bills), 'numbers' => implode(', ', array_map(fn (Bill $b): string => $b->number, $bills))])]);
+        if (Settings::bool('auto_print')) {
+            Inertia::flash('printBills', array_map(fn (Bill $b): int => $b->id, $bills));
         }
 
         return to_route('pos.index');

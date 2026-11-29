@@ -167,6 +167,9 @@ const methods = computed(() =>
     props.settings.methods.filter(
         (m) =>
             (m.value !== 'due' || props.can.due) &&
+            // separate bills: each pays cash / QR / card / bank / due
+            (mode.value !== 'bills' ||
+                (m.value !== 'points' && m.value !== 'advance')) &&
             (m.value !== 'points' || billCustomer.value !== null) &&
             (m.value !== 'advance' || toPaisa(props.advanceLeft) > 0),
     ),
@@ -204,7 +207,7 @@ const overLimit = computed(
 );
 
 /* payers */
-type Mode = 'single' | 'mixed' | 'amount' | 'items';
+type Mode = 'single' | 'mixed' | 'amount' | 'items' | 'bills';
 const mode = ref<Mode>('single');
 const people = ref<Person[]>([]);
 // Putting a share on due uses the bill's customer if one is chosen (single or group bill).
@@ -265,6 +268,18 @@ function recalcAmounts(): void {
         people.value.forEach((p, i) => (p.amount = paisaToInput(shares[i])));
         return;
     }
+    if (mode.value === 'bills') {
+        // Separate bills: each person's amount is just what they had (exact total at payment).
+        people.value.forEach((p, i) => {
+            let v = 0;
+            lines.value.forEach((l) => {
+                const unit = Math.round(toPaisa(l.line_total) / l.quantity);
+                v += (itemShare[l.id]?.[i] ?? 0) * unit;
+            });
+            p.amount = paisaToInput(v);
+        });
+        return;
+    }
     // by items: weight = value of units each person took; unassigned value is shared equally
     const weights = people.value.map(() => 0);
     let unassigned = 0;
@@ -311,6 +326,11 @@ function chooseMode(m: Mode): void {
             },
         ];
         return;
+    }
+    if (m === 'bills') {
+        // Separate bills carry no shared discount; every item must go to one person.
+        discountType.value = null;
+        discountValue.value = '';
     }
     if (m === 'single') setPeople(1);
     else
@@ -396,9 +416,50 @@ const form = useForm({
     approver_secret: '',
 });
 function errorFor(key: string): string | undefined {
-    return (form.errors as Record<string, string | undefined>)[key];
+    const sep = sepForm.errors as Record<string, string | undefined>;
+    const sepKey = key.replace(/^payments\./, 'parts.');
+    return (
+        (form.errors as Record<string, string | undefined>)[key] ??
+        sep[sepKey] ??
+        (key === 'order' ? (sep.order ?? sep.parts) : undefined)
+    );
+}
+const allGiven = computed(() => lines.value.every((l) => unitsLeft(l) === 0));
+const sepForm = useForm({
+    parts: [] as {
+        payer: string | null;
+        customer_id: number | null;
+        method: Method;
+        reference: string | null;
+        qr_checked: boolean;
+        items: Record<number, number>;
+    }[],
+    approver_username: '',
+    approver_secret: '',
+});
+function paySeparately(): void {
+    sepForm.parts = people.value.map((p, i) => ({
+        payer: p.payer || null,
+        customer_id: p.customer_id,
+        method: p.method,
+        reference: p.reference || null,
+        qr_checked: p.method === 'qr' ? p.qr_checked : false,
+        items: Object.fromEntries(
+            lines.value.map((l) => [l.id, itemShare[l.id]?.[i] ?? 0]),
+        ),
+    }));
+    sepForm.approver_username = form.approver_username;
+    sepForm.approver_secret = form.approver_secret;
+    sepForm.submit(BillController.settleSeparately(props.order.id), {
+        preserveScroll: true,
+        onFinish: () => (form.approver_secret = ''),
+    });
 }
 function pay(): void {
+    if (mode.value === 'bills') {
+        paySeparately();
+        return;
+    }
     form.discount_type = totals.value.discount > 0 ? discountType.value : null;
     form.discount_value = totals.value.discount > 0 ? discountValue.value : '';
     form.discount_reason = discountReason.value;
@@ -552,6 +613,7 @@ function pay(): void {
                         ['mixed', 'Cash + QR'],
                         ['amount', 'Split by amount'],
                         ['items', 'Split by items'],
+                        ['bills', 'Separate bills'],
                     ] as const"
                     :key="m[0]"
                     type="button"
@@ -572,7 +634,7 @@ function pay(): void {
                 the rest. Tap a method to change it (e.g. Cash + Card).
             </p>
             <div
-                v-if="mode === 'amount' || mode === 'items'"
+                v-if="mode === 'amount' || mode === 'items' || mode === 'bills'"
                 class="flex items-center gap-3"
             >
                 <Label>People</Label>
@@ -598,13 +660,15 @@ function pay(): void {
                 <span class="text-sm text-muted-foreground">{{
                     mode === 'amount'
                         ? 'Equal shares; you can change any amount.'
-                        : 'Tap + under a person to give them items. Items nobody takes are shared.'
+                        : mode === 'bills'
+                          ? 'Each person or group gets their OWN bill. Give every item to one of them (+), pick a customer if needed, and how each pays.'
+                          : 'Tap + under a person to give them items. Items nobody takes are shared.'
                 }}</span>
             </div>
 
             <!-- split by items grid -->
             <div
-                v-if="mode === 'items'"
+                v-if="mode === 'items' || mode === 'bills'"
                 class="overflow-x-auto rounded-xl border"
             >
                 <table class="w-full text-sm">
@@ -681,7 +745,11 @@ function pay(): void {
                 >
                     <div class="flex items-center gap-2">
                         <Input
-                            v-if="mode === 'amount' || mode === 'items'"
+                            v-if="
+                                mode === 'amount' ||
+                                mode === 'items' ||
+                                mode === 'bills'
+                            "
                             v-model="p.payer"
                             class="h-9 w-32 font-semibold"
                         />
@@ -701,6 +769,7 @@ function pay(): void {
                                 inputmode="decimal"
                                 :readonly="
                                     mode === 'single' ||
+                                    mode === 'bills' ||
                                     (mode === 'mixed' && i === 1)
                                 "
                             />
@@ -774,7 +843,14 @@ function pay(): void {
                         placeholder="Card slip no. (optional)"
                     />
 
-                    <template v-if="p.method === 'due'">
+                    <p
+                        v-if="mode === 'bills' && p.method !== 'due'"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Customer for this bill (optional, for points and
+                        history):
+                    </p>
+                    <template v-if="p.method === 'due' || mode === 'bills'">
                         <div
                             v-if="p.customer_id"
                             class="flex items-center justify-between rounded-lg border p-2 text-sm"
@@ -898,7 +974,7 @@ function pay(): void {
             </div>
 
             <div
-                v-if="can.discount || can.approve"
+                v-if="(can.discount || can.approve) && mode !== 'bills'"
                 class="flex flex-col gap-2 border-t pt-3"
             >
                 <div class="flex items-center gap-2">
@@ -925,7 +1001,7 @@ function pay(): void {
                     </div>
                 </div>
                 <button
-                    v-if="can.discount || can.approve"
+                    v-if="(can.discount || can.approve) && mode !== 'bills'"
                     type="button"
                     class="flex h-9 items-center justify-center gap-1 rounded-md border text-xs font-semibold"
                     @click="complimentary"
@@ -1076,9 +1152,19 @@ function pay(): void {
 
             <Button
                 class="h-14 text-base"
-                :disabled="form.processing || difference !== 0"
+                :disabled="
+                    form.processing ||
+                    sepForm.processing ||
+                    (mode === 'bills' ? !allGiven : difference !== 0)
+                "
                 @click="pay"
-                >Take payment · {{ rs(totals.total) }}</Button
+                >{{
+                    mode === 'bills'
+                        ? allGiven
+                            ? `Pay ${people.length} separate bills · ${rs(totals.total)}`
+                            : 'Give every item to someone first'
+                        : `Take payment · ${rs(totals.total)}`
+                }}</Button
             >
             <p class="text-center text-xs text-muted-foreground">
                 {{
