@@ -22,6 +22,7 @@ declare module '@inertiajs/core' {
             terminal: SharedTerminal;
             sidebarOpen: boolean;
             branding: { logo: string | null };
+            alerts: { urls: Record<string, string>; volume: number } | null;
             [key: string]: unknown;
         };
     }

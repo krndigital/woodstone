@@ -3,6 +3,43 @@
 
 let ctx: AudioContext | null = null;
 
+// Uploaded ringtones (Settings → Alerts & ringtones) and the volume, set from the page.
+let custom: Record<string, string> = {};
+let volume = 0.8;
+const players = new Map<string, HTMLAudioElement>();
+export function configureRings(
+    alerts: { urls: Record<string, string>; volume: number } | null | undefined,
+): void {
+    custom = alerts?.urls ?? {};
+    volume = Math.max(0.1, Math.min(1, (alerts?.volume ?? 80) / 100));
+}
+/** Which ringtone slot a call uses: QR order, bill and kitchen have their own; else table or cabin. */
+function slot(type: string, place: string): string {
+    if (type === 'order' || type === 'bill' || type === 'ping') return type;
+    return place === 'cabin' ? 'cabin' : 'table';
+}
+function playFile(url: string, times: number): boolean {
+    try {
+        let a = players.get(url);
+        if (!a) {
+            a = new Audio(url);
+            players.set(url, a);
+        }
+        const player = a;
+        player.volume = volume;
+        let left = Math.max(1, times);
+        player.onended = () => {
+            left--;
+            if (left > 0) void player.play().catch(() => undefined);
+        };
+        player.currentTime = 0;
+        void player.play().catch(() => undefined);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 const MELODY: Record<string, number[]> = {
     waiter: [880, 660, 880, 660],
     bill: [523, 659, 784, 1047],
@@ -45,6 +82,11 @@ const PLACE = {
 
 /** Rings `repeats` times. A QR order rings longer and higher; a cabin sounds like a bell. */
 export function ring(type: string, repeats = 3, place: string = 'table'): void {
+    const file = custom[slot(type, place)];
+    if (file && playFile(file, Math.min(repeats, 2))) {
+        navigator.vibrate?.([400, 150, 400, 150, 400]);
+        return;
+    }
     try {
         ctx ??= new AudioContext();
         if (ctx.state === 'suspended') void ctx.resume();
@@ -63,7 +105,7 @@ export function ring(type: string, repeats = 3, place: string = 'table'): void {
                 o.frequency.value = f;
                 g.gain.setValueAtTime(0.0001, t);
                 g.gain.exponentialRampToValueAtTime(
-                    place === 'cabin' ? 0.6 : 0.35,
+                    (place === 'cabin' ? 0.6 : 0.35) * volume,
                     t + 0.02,
                 );
                 g.gain.exponentialRampToValueAtTime(0.0001, t + p.ring);

@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\Permission;
 use App\Models\User;
 use App\Support\Branding;
+use App\Support\Ringtones;
 use App\Support\TerminalContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -46,6 +48,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'terminal' => $this->sharedTerminal($request),
             'branding' => ['logo' => Branding::url('logo')],
+            // Ringtones only for staff who get guest calls (POS users).
+            'alerts' => fn () => $request->user()?->hasPermission(Permission::UsePos) ? Ringtones::forClient() : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

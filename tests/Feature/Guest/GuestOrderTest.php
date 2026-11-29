@@ -28,9 +28,11 @@ class GuestOrderTest extends TestCase
         $tea = MenuItem::factory()->create(['price' => '50', 'show_on_qr' => true]);
         $url = route('guest.order.store', $table->qr_token);
 
-        // Off by default.
+        // The owner can turn it off.
+        $owner = User::factory()->superAdmin()->create();
+        Settings::save(['guest_ordering' => false], $owner);
         $this->post($url, ['items' => [['menu_item_id' => $momo->id, 'quantity' => 2]]])->assertSessionHasErrors('items');
-        Settings::save(['guest_ordering' => true], User::factory()->superAdmin()->create());
+        Settings::save(['guest_ordering' => true], $owner);
 
         $this->post($url, ['items' => []])->assertSessionHasErrors('items');
         $this->post($url, ['items' => [['menu_item_id' => $momo->id, 'quantity' => 2], ['menu_item_id' => $tea->id, 'quantity' => 1]], 'note' => 'less spicy'])

@@ -6,7 +6,12 @@ import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useAppearance } from '@/composables/useAppearance';
 import { usePermissions } from '@/composables/usePermissions';
-import { askNotifications, ring, unlockSound } from '@/lib/ring';
+import {
+    askNotifications,
+    configureRings,
+    ring,
+    unlockSound,
+} from '@/lib/ring';
 import { logout } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
@@ -31,6 +36,7 @@ onMounted(() => {
         'Notification' in window && Notification.permission === 'granted';
 });
 async function enableAlerts(): Promise<void> {
+    configureRings(page.props.alerts);
     unlockSound();
     // Test both: tables beep, cabins ring like a bell.
     ring('waiter', 1, 'table');

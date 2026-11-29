@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { BellRing, Check, ShoppingBag, X } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ServiceCallController from '@/actions/App/Http/Controllers/Guest/ServiceCallController';
 import { usePermissions } from '@/composables/usePermissions';
 import { rs } from '@/lib/money';
-import { notify, ring } from '@/lib/ring';
+import { configureRings, notify, ring } from '@/lib/ring';
 
 type Call = {
     id: number;
@@ -25,6 +26,12 @@ type Call = {
 };
 
 const { can } = usePermissions();
+const page = usePage();
+watch(
+    () => page.props.alerts,
+    (a) => configureRings(a),
+    { immediate: true },
+);
 const calls = ref<Call[]>([]);
 const now = ref(Date.now());
 const hidden = ref(false);

@@ -278,25 +278,6 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                         />
                         Print bill after payment</label
                     >
-                    <label
-                        class="flex items-center gap-2 rounded-lg border px-3 py-2"
-                        ><input
-                            v-model="form.guest_call_any_status"
-                            type="checkbox"
-                            class="size-4"
-                        />
-                        Guests can call from free tables (QR)</label
-                    >
-                    <label
-                        class="flex items-center gap-2 rounded-lg border px-3 py-2"
-                        ><input
-                            v-model="form.guest_ordering"
-                            type="checkbox"
-                            class="size-4"
-                        />
-                        Guests can order from the QR menu (staff accept
-                        first)</label
-                    >
                 </div>
             </section>
 

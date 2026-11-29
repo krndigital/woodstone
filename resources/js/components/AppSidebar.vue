@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    BellRing,
     BarChart3,
     Scale,
     BookOpenCheck,
@@ -37,6 +38,7 @@ import {
 import { usePermissions } from '@/composables/usePermissions';
 import { dashboard } from '@/routes';
 import { index as accountingIndex } from '@/routes/accounting';
+import { edit as alertsEdit } from '@/routes/admin/alerts';
 import { edit as rolesEdit } from '@/routes/admin/roles';
 import { edit as settingsEdit } from '@/routes/admin/settings';
 import { index as billingIndex } from '@/routes/billing';
@@ -164,6 +166,11 @@ const mainNavItems = computed<NavItem[]>(() => {
             title: 'Settings',
             href: settingsEdit(),
             icon: Settings2,
+        });
+        items.push({
+            title: 'Alerts & ringtones',
+            href: alertsEdit(),
+            icon: BellRing,
         });
         items.push({
             title: 'Roles & access',

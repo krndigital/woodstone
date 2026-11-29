@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Accounting\AccountingController;
+use App\Http\Controllers\Admin\AlertsController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Auth\PinLoginController;
@@ -70,6 +71,10 @@ Route::middleware('auth')->group(function () {
         Route::put('admin/settings', [SettingsController::class, 'update'])->name('admin.settings.update');
         Route::post('admin/settings/branding', [SettingsController::class, 'uploadBranding'])->middleware('throttle:20,1')->name('admin.settings.branding');
         Route::delete('admin/settings/branding/{kind}', [SettingsController::class, 'removeBranding'])->name('admin.settings.branding.remove');
+        Route::get('admin/alerts', [AlertsController::class, 'edit'])->name('admin.alerts.edit');
+        Route::put('admin/alerts', [AlertsController::class, 'update'])->name('admin.alerts.update');
+        Route::post('admin/alerts/ringtone', [AlertsController::class, 'uploadRingtone'])->middleware('throttle:20,1')->name('admin.alerts.ringtone');
+        Route::delete('admin/alerts/ringtone/{event}', [AlertsController::class, 'removeRingtone'])->name('admin.alerts.ringtone.remove');
         Route::get('admin/roles', [RoleController::class, 'edit'])->name('admin.roles.edit');
         Route::put('admin/roles', [RoleController::class, 'update'])->name('admin.roles.update');
     });
