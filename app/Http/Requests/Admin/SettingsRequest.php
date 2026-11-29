@@ -47,6 +47,7 @@ class SettingsRequest extends FormRequest
             'tier_silver_spend' => ['sometimes', 'required', 'regex:/^\d{1,9}(\.\d{1,2})?$/'],
             'tier_gold_spend' => ['sometimes', 'required', 'regex:/^\d{1,9}(\.\d{1,2})?$/'],
             'guest_call_any_status' => ['boolean'],
+            'guest_ordering' => ['boolean'],
             'fiscal_year_label' => ['required', 'regex:/^\d{4}\/\d{2}$/'],
             'fiscal_year_starts_on' => ['required', 'date_format:Y-m-d'],
         ];

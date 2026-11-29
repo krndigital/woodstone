@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ServiceCall extends Model
 {
-    public const TYPES = ['waiter' => 'Call waiter', 'bill' => 'Request bill', 'water' => 'Water', 'help' => 'Order help', 'ping' => 'Food ready'];
+    public const TYPES = ['waiter' => 'Call waiter', 'bill' => 'Request bill', 'water' => 'Water', 'help' => 'Order help', 'ping' => 'Food ready', 'order' => 'New QR order'];
 
     protected function casts(): array
     {

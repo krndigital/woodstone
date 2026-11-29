@@ -42,6 +42,7 @@ Route::middleware('throttle:guest')->group(function () {
     Route::get('t/{token}', [GuestController::class, 'show'])->name('guest.table');
     Route::get('t/{token}/calls/{publicId}', [GuestController::class, 'status'])->name('guest.calls.status');
     Route::post('t/{token}/calls', [GuestController::class, 'call'])->middleware('throttle:guest-call')->name('guest.calls.store');
+    Route::post('t/{token}/order', [GuestController::class, 'order'])->middleware('throttle:guest-call')->name('guest.order.store');
 });
 
 // Quick PIN switch on registered terminals (D-06).
@@ -218,6 +219,8 @@ Route::middleware('auth')->group(function () {
         Route::get('pending', [ServiceCallController::class, 'pending'])->name('pending');
         Route::patch('{call}/accept', [ServiceCallController::class, 'accept'])->name('accept');
         Route::patch('{call}/done', [ServiceCallController::class, 'done'])->name('done');
+        Route::post('orders/{guestOrder}/accept', [ServiceCallController::class, 'acceptOrder'])->name('orders.accept');
+        Route::post('orders/{guestOrder}/reject', [ServiceCallController::class, 'rejectOrder'])->name('orders.reject');
     });
     Route::post('calls/ping', [ServiceCallController::class, 'ping'])->middleware('throttle:30,1')->name('calls.ping');
 

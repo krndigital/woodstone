@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Guest;
 
+use App\Actions\Guest\HandleGuestOrder;
 use App\Enums\Permission;
 use App\Enums\TableStatus;
 use App\Http\Controllers\Controller;
 use App\Models\DiningTable;
+use App\Models\GuestOrder;
 use App\Models\Order;
 use App\Models\ServiceCall;
 use App\Models\User;
@@ -42,11 +44,16 @@ class ServiceCallController extends Controller
             ->whereIn('status', ['sent', 'accepted'])
             ->where('created_at', '>=', now()->subHours(3))
             ->orderBy('id')->limit(30)->get()
-            ->map(fn (ServiceCall $c): array => [
-                'id' => $c->id, 'table' => $c->diningTable->label(), 'type' => $c->type, 'type_label' => $c->typeLabel(),
-                'note' => $c->note, 'status' => $c->status, 'accepted_by' => $c->acceptor?->name,
-                'created_at' => $c->created_at?->toIso8601String(),
-            ])->values()->all();
+            ->map(function (ServiceCall $c): array {
+                $guestOrder = $c->type === 'order' ? GuestOrder::query()->where('service_call_id', $c->id)->first() : null;
+
+                return [
+                    'id' => $c->id, 'table' => $c->diningTable->label(), 'type' => $c->type, 'type_label' => $c->typeLabel(),
+                    'note' => $c->note, 'status' => $c->status, 'accepted_by' => $c->acceptor?->name,
+                    'created_at' => $c->created_at?->toIso8601String(),
+                    'order' => $guestOrder === null ? null : ['id' => $guestOrder->id, 'note' => $guestOrder->note] + $guestOrder->summary(),
+                ];
+            })->values()->all();
 
         return response()->json(['calls' => $calls, 'now' => now()->toIso8601String()]);
     }
@@ -80,6 +87,30 @@ class ServiceCallController extends Controller
                 $table->setStatus(TableStatus::BillAsked);
             }
         }
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * QR order: accept = items go to the table's order and the kitchen; reject = guest is told why.
+     */
+    public function acceptOrder(Request $request, GuestOrder $guestOrder, HandleGuestOrder $handle): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($user->hasPermission(Permission::UsePos), 403);
+        $result = $handle->accept($guestOrder, $user);
+
+        return response()->json(['ok' => true] + $result);
+    }
+
+    public function rejectOrder(Request $request, GuestOrder $guestOrder, HandleGuestOrder $handle): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($user->hasPermission(Permission::UsePos), 403);
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:120']]);
+        $handle->reject($guestOrder, $user, isset($data['reason']) ? (string) $data['reason'] : null);
 
         return response()->json(['ok' => true]);
     }

@@ -6,7 +6,10 @@ import {
     HandHelping,
     Phone,
     Receipt,
+    Minus,
+    Plus,
     Search,
+    ShoppingBag,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import GuestController from '@/actions/App/Http/Controllers/Guest/GuestController';
@@ -25,7 +28,7 @@ type Item = {
 
 const props = defineProps<{
     token: string;
-    table: { label: string; can_call: boolean };
+    table: { label: string; can_call: boolean; can_order: boolean };
     restaurant: { name: string; phone: string | null };
     categories: { id: number; name: string; parent_id: number | null }[];
     items: Item[];
@@ -64,7 +67,61 @@ const status = ref<{
     status: string;
     type: string;
     waiter: string | null;
+    order?: { status: string; reason: string | null } | null;
 } | null>(null);
+
+/* ---------- ordering from the QR menu (staff confirm before it reaches the kitchen) ---------- */
+const cart = ref<Record<number, number>>({});
+const cartOpen = ref(false);
+const cartLines = computed(() =>
+    Object.entries(cart.value)
+        .map(([id, qty]) => ({
+            item: props.items.find((i) => i.id === Number(id)),
+            qty,
+        }))
+        .filter((l): l is { item: Item; qty: number } => !!l.item && l.qty > 0),
+);
+const cartCount = computed(() =>
+    cartLines.value.reduce((n, l) => n + l.qty, 0),
+);
+const cartTotal = computed(() =>
+    cartLines.value.reduce(
+        (p, l) => p + Math.round(Number(l.item.price) * 100) * l.qty,
+        0,
+    ),
+);
+function add(i: Item, by = 1): void {
+    const next = (cart.value[i.id] ?? 0) + by;
+    const copy = { ...cart.value };
+    if (next <= 0) delete copy[i.id];
+    else copy[i.id] = Math.min(20, next);
+    cart.value = copy;
+}
+const orderForm = useForm({
+    items: [] as { menu_item_id: number; quantity: number }[],
+    note: '',
+});
+const orderError = computed(
+    () =>
+        Object.entries(orderForm.errors).find(
+            ([k]) => k.startsWith('items') || k === 'note',
+        )?.[1] ?? null,
+);
+function sendOrder(): void {
+    orderForm.items = cartLines.value.map((l) => ({
+        menu_item_id: l.item.id,
+        quantity: l.qty,
+    }));
+    orderForm.submit(GuestController.order(props.token), {
+        preserveScroll: true,
+        onSuccess: () => {
+            cart.value = {};
+            cartOpen.value = false;
+            orderForm.reset();
+            tab.value = 'call';
+        },
+    });
+}
 let poll: ReturnType<typeof setInterval> | undefined;
 
 async function check(): Promise<void> {
@@ -98,7 +155,7 @@ onMounted(() => {
             | undefined;
         if (!id) return;
         callId.value = id;
-        status.value = { status: 'sent', type: '', waiter: null };
+        status.value = { status: 'sent', type: '', waiter: null, order: null };
         clearInterval(poll);
         poll = setInterval(() => !document.hidden && check(), 8000);
     });
@@ -150,7 +207,16 @@ onBeforeUnmount(() => {
                           : 'border-orange-400 bg-orange-50 dark:bg-orange-950/40'
                 "
             >
-                <div class="text-lg font-bold">
+                <div v-if="status.order" class="text-lg font-bold">
+                    {{
+                        status.order.status === 'accepted'
+                            ? 'Order confirmed — the kitchen is preparing it'
+                            : status.order.status === 'rejected'
+                              ? 'Sorry, your order was not accepted'
+                              : 'Order sent — waiting for staff to confirm'
+                    }}
+                </div>
+                <div v-else class="text-lg font-bold">
                     {{
                         status.status === 'done'
                             ? 'Done. Thank you!'
@@ -158,6 +224,9 @@ onBeforeUnmount(() => {
                               ? `${status.waiter ?? 'A waiter'} is coming`
                               : 'Sent — please wait'
                     }}
+                </div>
+                <div v-if="status.order?.reason" class="text-sm">
+                    {{ status.order.reason }}
                 </div>
                 <div class="text-sm text-muted-foreground">
                     {{ status.type }}
@@ -261,13 +330,47 @@ onBeforeUnmount(() => {
                     >
                         {{ i.description }}
                     </p>
-                    <div class="mt-auto flex justify-between pt-1 text-sm">
+                    <div
+                        class="mt-auto flex items-center justify-between pt-1 text-sm"
+                    >
                         <span class="font-bold">{{ rs(i.price) }}</span
                         ><span
                             v-if="!i.available"
                             class="text-xs font-bold text-red-600"
                             >Not available now</span
                         >
+                        <template v-else-if="table.can_order">
+                            <button
+                                v-if="!cart[i.id]"
+                                type="button"
+                                class="flex h-9 items-center gap-1 rounded-full bg-orange-600 px-4 text-sm font-semibold text-white active:scale-95"
+                                @click="add(i)"
+                            >
+                                <Plus class="size-4" /> Add
+                            </button>
+                            <span v-else class="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    class="flex size-9 items-center justify-center rounded-full border"
+                                    aria-label="One less"
+                                    @click="add(i, -1)"
+                                >
+                                    <Minus class="size-4" />
+                                </button>
+                                <span
+                                    class="w-5 text-center font-bold tabular-nums"
+                                    >{{ cart[i.id] }}</span
+                                >
+                                <button
+                                    type="button"
+                                    class="flex size-9 items-center justify-center rounded-full bg-orange-600 text-white"
+                                    aria-label="One more"
+                                    @click="add(i)"
+                                >
+                                    <Plus class="size-4" />
+                                </button>
+                            </span>
+                        </template>
                     </div>
                 </div>
             </article>
@@ -278,7 +381,103 @@ onBeforeUnmount(() => {
                 Nothing here.
             </p>
         </main>
-        <footer class="mt-auto p-4 text-center text-xs text-muted-foreground">
+        <button
+            v-if="cartCount > 0 && !cartOpen"
+            type="button"
+            class="fixed inset-x-3 bottom-3 z-20 mx-auto flex h-14 max-w-md items-center justify-between rounded-2xl bg-orange-600 px-5 font-semibold text-white shadow-lg"
+            @click="cartOpen = true"
+        >
+            <span class="flex items-center gap-2"
+                ><ShoppingBag class="size-5" /> {{ cartCount }} item(s)</span
+            ><span>View order · {{ rs(cartTotal) }}</span>
+        </button>
+        <div
+            v-if="cartOpen"
+            class="fixed inset-0 z-30 flex items-end bg-black/40"
+            @click.self="cartOpen = false"
+        >
+            <div
+                class="mx-auto flex max-h-[85vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-3xl bg-background p-5"
+            >
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-bold">
+                        Your order · {{ table.label }}
+                    </h2>
+                    <button
+                        type="button"
+                        class="text-sm text-muted-foreground"
+                        @click="cartOpen = false"
+                    >
+                        Close
+                    </button>
+                </div>
+                <div
+                    v-for="l in cartLines"
+                    :key="l.item.id"
+                    class="flex items-center justify-between gap-2 border-b pb-2"
+                >
+                    <div class="min-w-0">
+                        <div class="font-semibold">{{ l.item.name }}</div>
+                        <div class="text-sm text-muted-foreground">
+                            {{
+                                rs(
+                                    Math.round(Number(l.item.price) * 100) *
+                                        l.qty,
+                                )
+                            }}
+                        </div>
+                    </div>
+                    <span class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            class="flex size-9 items-center justify-center rounded-full border"
+                            aria-label="One less"
+                            @click="add(l.item, -1)"
+                        >
+                            <Minus class="size-4" />
+                        </button>
+                        <span class="w-5 text-center font-bold tabular-nums">{{
+                            l.qty
+                        }}</span>
+                        <button
+                            type="button"
+                            class="flex size-9 items-center justify-center rounded-full bg-orange-600 text-white"
+                            aria-label="One more"
+                            @click="add(l.item)"
+                        >
+                            <Plus class="size-4" />
+                        </button>
+                    </span>
+                </div>
+                <input
+                    v-model="orderForm.note"
+                    maxlength="200"
+                    placeholder="Note for the kitchen (optional), e.g. less spicy"
+                    class="h-11 rounded-lg border bg-background px-3"
+                />
+                <div class="flex justify-between text-lg font-bold">
+                    <span>Total</span><span>{{ rs(cartTotal) }}</span>
+                </div>
+                <p v-if="orderError" class="text-sm font-semibold text-red-600">
+                    {{ orderError }}
+                </p>
+                <button
+                    type="button"
+                    class="h-14 rounded-2xl bg-orange-600 text-lg font-bold text-white disabled:opacity-50"
+                    :disabled="orderForm.processing || cartCount === 0"
+                    @click="sendOrder"
+                >
+                    Send order
+                </button>
+                <p class="text-center text-xs text-muted-foreground">
+                    A staff member confirms your order before it goes to the
+                    kitchen. You pay at the end, as usual.
+                </p>
+            </div>
+        </div>
+        <footer
+            class="mt-auto p-4 pb-20 text-center text-xs text-muted-foreground"
+        >
             Prices include all charges shown on the bill.
         </footer>
     </div>

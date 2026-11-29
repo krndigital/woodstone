@@ -31,6 +31,7 @@ type AppSettings = {
     default_credit_limit: string;
     auto_print: boolean;
     guest_call_any_status: boolean;
+    guest_ordering: boolean;
     fiscal_year_label: string;
     fiscal_year_starts_on: string;
     logo_path: string | null;
@@ -285,6 +286,16 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                             class="size-4"
                         />
                         Guests can call from free tables (QR)</label
+                    >
+                    <label
+                        class="flex items-center gap-2 rounded-lg border px-3 py-2"
+                        ><input
+                            v-model="form.guest_ordering"
+                            type="checkbox"
+                            class="size-4"
+                        />
+                        Guests can order from the QR menu (staff accept
+                        first)</label
                     >
                 </div>
             </section>

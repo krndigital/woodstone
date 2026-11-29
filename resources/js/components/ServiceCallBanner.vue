@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { BellRing, Check, X } from '@lucide/vue';
+import { BellRing, Check, ShoppingBag, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ServiceCallController from '@/actions/App/Http/Controllers/Guest/ServiceCallController';
 import { usePermissions } from '@/composables/usePermissions';
+import { rs } from '@/lib/money';
+import { notify, ring } from '@/lib/ring';
 
 type Call = {
     id: number;
@@ -13,6 +15,12 @@ type Call = {
     status: 'sent' | 'accepted';
     accepted_by: string | null;
     created_at: string | null;
+    order: {
+        id: number;
+        note: string | null;
+        lines: { name: string; quantity: number; price: string }[];
+        total: string;
+    } | null;
 };
 
 const { can } = usePermissions();
@@ -21,46 +29,14 @@ const now = ref(Date.now());
 const hidden = ref(false);
 const seen = new Set<number>();
 let timer: ReturnType<typeof setInterval> | undefined;
-let audio: AudioContext | null = null;
-
-const TONES: Record<string, number[]> = {
-    waiter: [880, 660],
-    bill: [523, 659, 784],
-    water: [700, 700],
-    help: [600, 900],
-    ping: [988, 1319],
-};
-
-function ring(type: string): void {
-    try {
-        audio ??= new AudioContext();
-        const ctx = audio;
-        (TONES[type] ?? [880]).forEach((f, i) => {
-            const o = ctx.createOscillator();
-            const g = ctx.createGain();
-            o.frequency.value = f;
-            g.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.25);
-            g.gain.exponentialRampToValueAtTime(
-                0.001,
-                ctx.currentTime + i * 0.25 + 0.22,
-            );
-            o.connect(g).connect(ctx.destination);
-            o.start(ctx.currentTime + i * 0.25);
-            o.stop(ctx.currentTime + i * 0.25 + 0.24);
-        });
-        navigator.vibrate?.([200, 100, 200]);
-    } catch {
-        /* sound blocked until the user touches the page */
-    }
-}
-
+const busy = ref<number | null>(null);
+const error = ref<string | null>(null);
 function xsrf(): string {
     const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
     return m ? decodeURIComponent(m[1]) : '';
 }
 
 async function load(): Promise<void> {
-    if (document.hidden) return;
     try {
         const res = await fetch(ServiceCallController.pending().url, {
             headers: {
@@ -76,12 +52,22 @@ async function load(): Promise<void> {
             const age = c.created_at
                 ? (Date.now() - new Date(c.created_at).getTime()) / 1000
                 : 0;
-            // Ring once when new, and again every minute while nobody accepts (FR-16.8).
-            if (
-                c.status === 'sent' &&
-                (!seen.has(c.id) || Math.floor(age) % 60 < 10)
-            ) {
-                ring(c.type);
+            // A new call rings long and shows a phone notification; an unanswered one
+            // rings again on every check (about every 15 s) until someone accepts it.
+            if (c.status === 'sent') {
+                const isNew = !seen.has(c.id);
+                ring(c.type, isNew ? 4 : 2);
+                if (isNew || Math.floor(age) % 60 < 15) {
+                    notify(
+                        `${c.table} · ${c.type_label}`,
+                        c.order
+                            ? c.order.lines
+                                  .map((l) => `${l.quantity} × ${l.name}`)
+                                  .join(', ')
+                            : (c.note ?? 'Tap to open WoodStone'),
+                        `call-${c.id}`,
+                    );
+                }
                 hidden.value = false;
             }
             seen.add(c.id);
@@ -118,6 +104,51 @@ const age = (c: Call): string => {
 };
 const ageSeconds = (c: Call): number =>
     c.created_at ? (now.value - new Date(c.created_at).getTime()) / 1000 : 0;
+async function handleOrder(
+    c: Call,
+    action: 'accept' | 'reject',
+): Promise<void> {
+    if (!c.order) return;
+    let reason: string | null = null;
+    if (action === 'reject') {
+        reason = window.prompt(
+            'Why? The guest will see this.',
+            'Not available right now',
+        );
+        if (reason === null) return;
+    }
+    busy.value = c.id;
+    error.value = null;
+    try {
+        const route =
+            action === 'accept'
+                ? ServiceCallController.acceptOrder(c.order.id)
+                : ServiceCallController.rejectOrder(c.order.id);
+        const res = await fetch(route.url, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-XSRF-TOKEN': xsrf(),
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({ reason }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+            message?: string;
+            skipped?: string[];
+        };
+        if (!res.ok) {
+            error.value = data.message ?? 'Could not save. Try again.';
+        } else if (data.skipped?.length) {
+            error.value = `Sent to kitchen. Not available: ${data.skipped.join(', ')}`;
+        }
+    } finally {
+        busy.value = null;
+        await load();
+    }
+}
+
 const visible = computed(
     () => can('pos.use') && calls.value.length > 0 && !hidden.value,
 );
@@ -125,7 +156,11 @@ const visible = computed(
 onMounted(() => {
     if (!can('pos.use')) return;
     void load();
-    timer = setInterval(load, 15000);
+    // Keeps checking in the background too, so notifications arrive with the tab hidden.
+    timer = setInterval(
+        () => (document.hidden ? Date.now() % 30000 < 15000 : true) && load(),
+        15000,
+    );
 });
 onBeforeUnmount(() => clearInterval(timer));
 </script>
@@ -144,6 +179,7 @@ onBeforeUnmount(() => clearInterval(timer));
                 ><BellRing class="size-3.5" /> {{ calls.length }} guest
                 call(s)</span
             >
+            <span v-if="error" class="text-red-300">{{ error }}</span>
             <button type="button" aria-label="Hide" @click="hidden = true">
                 <X class="size-3.5" />
             </button>
@@ -165,7 +201,31 @@ onBeforeUnmount(() => clearInterval(timer));
                     <div class="text-lg font-bold">
                         {{ c.table }} · {{ c.type_label }}
                     </div>
-                    <div v-if="c.note" class="text-sm">{{ c.note }}</div>
+                    <div v-if="c.order" class="mt-1 flex flex-col text-sm">
+                        <span
+                            v-for="(l, i) in c.order.lines"
+                            :key="i"
+                            class="flex justify-between gap-2"
+                            ><span>{{ l.quantity }} × {{ l.name }}</span
+                            ><span class="tabular-nums">{{
+                                rs(
+                                    Math.round(Number(l.price) * 100) *
+                                        l.quantity,
+                                )
+                            }}</span></span
+                        >
+                        <span
+                            class="mt-1 flex justify-between border-t pt-1 font-bold"
+                            ><span>Total</span
+                            ><span class="tabular-nums">{{
+                                rs(c.order.total)
+                            }}</span></span
+                        >
+                        <span v-if="c.order.note" class="text-xs italic"
+                            >“{{ c.order.note }}”</span
+                        >
+                    </div>
+                    <div v-else-if="c.note" class="text-sm">{{ c.note }}</div>
                     <div v-if="c.accepted_by" class="text-xs text-sky-700">
                         {{ c.accepted_by }} is going
                     </div>
@@ -178,7 +238,25 @@ onBeforeUnmount(() => clearInterval(timer));
                 </div>
                 <span class="font-mono text-sm tabular-nums">{{ age(c) }}</span>
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div v-if="c.order" class="grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    class="flex h-10 items-center justify-center gap-1 rounded-md bg-green-700 text-sm font-semibold text-white disabled:opacity-50"
+                    :disabled="busy === c.id"
+                    @click="handleOrder(c, 'accept')"
+                >
+                    <ShoppingBag class="size-4" /> Accept &amp; send KOT
+                </button>
+                <button
+                    type="button"
+                    class="flex h-10 items-center justify-center gap-1 rounded-md border text-sm font-semibold disabled:opacity-50"
+                    :disabled="busy === c.id"
+                    @click="handleOrder(c, 'reject')"
+                >
+                    <X class="size-4" /> Reject
+                </button>
+            </div>
+            <div v-else class="grid grid-cols-2 gap-2">
                 <button
                     v-if="c.status === 'sent'"
                     type="button"

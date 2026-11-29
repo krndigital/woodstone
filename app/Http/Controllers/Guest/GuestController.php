@@ -8,7 +8,9 @@ use App\Enums\OrderStatus;
 use App\Enums\TableStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Guest\GuestCallRequest;
+use App\Http\Requests\Guest\GuestOrderRequest;
 use App\Models\DiningTable;
+use App\Models\GuestOrder;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -40,7 +42,7 @@ class GuestController extends Controller
 
         return Inertia::render('guest/Table', [
             'token' => $token,
-            'table' => ['label' => $table->label(), 'can_call' => $this->canCall($table)],
+            'table' => ['label' => $table->label(), 'can_call' => $this->canCall($table), 'can_order' => Settings::bool('guest_ordering')],
             'restaurant' => ['name' => Settings::string('restaurant_name'), 'phone' => Settings::get('phone')],
             'categories' => $categories->map(fn (MenuCategory $c): array => ['id' => $c->id, 'name' => $c->name, 'parent_id' => $c->parent_id])->values()->all(),
             'items' => $items,
@@ -77,6 +79,54 @@ class GuestController extends Controller
     }
 
     /**
+     * Guest order from the QR menu (FR-5.3): checked against the live menu, then it rings for
+     * staff, who accept it into the table's order (and the kitchen) or reject it.
+     */
+    public function order(GuestOrderRequest $request, string $token): RedirectResponse
+    {
+        $table = $this->table($token);
+        if (! Settings::bool('guest_ordering')) {
+            throw ValidationException::withMessages(['items' => __('Ordering from the QR menu is turned off. Please call a waiter.')]);
+        }
+        if (GuestOrder::query()->where('dining_table_id', $table->id)->where('status', 'pending')->where('created_at', '>=', now()->subMinutes(30))->exists()) {
+            throw ValidationException::withMessages(['items' => __('Your last order is still waiting for staff. Please wait a moment.')]);
+        }
+
+        $lines = $request->lines();
+        $menu = MenuItem::query()->whereIn('id', array_column($lines, 'menu_item_id'))->where('is_active', true)->where('show_on_qr', true)->get()->keyBy('id');
+        foreach ($lines as $i => $l) {
+            $m = $menu->get($l['menu_item_id']);
+            if ($m === null || ! $m->isOrderableAt(now())) {
+                throw ValidationException::withMessages(["items.$i.menu_item_id" => __(':name is not available now. Remove it and send again.', ['name' => $m->name ?? __('An item')])]);
+            }
+        }
+
+        $guestOrder = new GuestOrder;
+        $guestOrder->forceFill([
+            'dining_table_id' => $table->id, 'items' => $lines,
+            'note' => $request->filled('note') ? $request->string('note')->trim()->limit(200, '')->toString() : null,
+            'status' => 'pending', 'ip' => $request->ip(),
+        ])->save();
+        $summary = $guestOrder->summary();
+
+        $call = new ServiceCall;
+        $call->forceFill([
+            'dining_table_id' => $table->id,
+            'order_id' => Order::query()->where('dining_table_id', $table->id)->where('status', OrderStatus::Open->value)->value('id'),
+            'type' => 'order',
+            'note' => count($summary['lines']).' item(s) · Rs '.$summary['total'],
+            'status' => 'sent', 'ip' => $request->ip(),
+            'user_agent' => Str::limit((string) $request->userAgent(), 250, ''),
+            'public_id' => (string) Str::ulid(),
+        ])->save();
+        $guestOrder->forceFill(['service_call_id' => $call->id])->save();
+
+        Inertia::flash('call', $call->public_id);
+
+        return back();
+    }
+
+    /**
      * Live status for the guest: sent → waiter coming (first name) → done (FR-16.3).
      */
     public function status(string $token, string $publicId): JsonResponse
@@ -84,10 +134,13 @@ class GuestController extends Controller
         $table = $this->table($token);
         $call = ServiceCall::query()->with('acceptor:id,name')->where('dining_table_id', $table->id)->where('public_id', $publicId)->firstOrFail();
 
+        $guestOrder = $call->type === 'order' ? GuestOrder::query()->where('service_call_id', $call->id)->first() : null;
+
         return response()->json([
             'status' => $call->status,
             'type' => $call->typeLabel(),
             'waiter' => $call->acceptor !== null ? Str::before($call->acceptor->name, ' ') : null,
+            'order' => $guestOrder === null ? null : ['status' => $guestOrder->status, 'reason' => $guestOrder->reason],
         ]);
     }
 

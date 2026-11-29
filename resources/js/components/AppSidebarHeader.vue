@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { LogOut, Moon, Sun } from '@lucide/vue';
-import { computed } from 'vue';
+import { BellRing, LogOut, Moon, Sun } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useAppearance } from '@/composables/useAppearance';
+import { usePermissions } from '@/composables/usePermissions';
+import { askNotifications, ring, unlockSound } from '@/lib/ring';
 import { logout } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
@@ -20,6 +22,19 @@ withDefaults(
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const { resolvedAppearance, updateAppearance } = useAppearance();
+// Guest-call alerts on this device: one tap unlocks sound, plays a test ring and asks
+// for phone notifications (so calls show even with the screen on another app).
+const { can } = usePermissions();
+const alertsOn = ref(false);
+onMounted(() => {
+    alertsOn.value =
+        'Notification' in window && Notification.permission === 'granted';
+});
+async function enableAlerts(): Promise<void> {
+    unlockSound();
+    ring('order', 1);
+    alertsOn.value = (await askNotifications()) === 'granted';
+}
 function toggleTheme(): void {
     updateAppearance(resolvedAppearance.value === 'dark' ? 'light' : 'dark');
 }
@@ -36,6 +51,23 @@ function toggleTheme(): void {
             </template>
         </div>
         <div class="ml-auto flex items-center gap-2">
+            <button
+                v-if="can('pos.use')"
+                type="button"
+                class="flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold hover:bg-muted"
+                :class="
+                    alertsOn
+                        ? 'text-green-700 dark:text-green-400'
+                        : 'text-orange-700'
+                "
+                aria-label="Turn on call alerts and test the ring"
+                @click="enableAlerts"
+            >
+                <BellRing class="size-4" />
+                <span class="hidden md:inline">{{
+                    alertsOn ? 'Alerts on' : 'Turn on alerts'
+                }}</span>
+            </button>
             <button
                 type="button"
                 class="flex size-10 items-center justify-center rounded-lg border hover:bg-muted"
