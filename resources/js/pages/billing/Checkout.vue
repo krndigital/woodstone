@@ -204,7 +204,7 @@ const overLimit = computed(
 );
 
 /* payers */
-type Mode = 'single' | 'amount' | 'items';
+type Mode = 'single' | 'mixed' | 'amount' | 'items';
 const mode = ref<Mode>('single');
 const people = ref<Person[]>([]);
 // Putting a share on due uses the bill's customer if one is chosen (single or group bill).
@@ -247,6 +247,16 @@ function recalcAmounts(): void {
         people.value[0].amount = paisaToInput(total);
         return;
     }
+    if (mode.value === 'mixed') {
+        // One guest pays part cash, part QR (or any two ways): the second part is the rest.
+        if (people.value.length !== 2) return;
+        const first = Math.min(
+            total,
+            Math.max(0, toPaisa(people.value[0].amount)),
+        );
+        people.value[1].amount = paisaToInput(total - first);
+        return;
+    }
     if (mode.value === 'amount') {
         const shares = splitByWeights(
             total,
@@ -275,8 +285,33 @@ function recalcAmounts(): void {
     people.value.forEach((p, i) => (p.amount = paisaToInput(shares[i])));
 }
 
+watch(
+    () => (mode.value === 'mixed' ? people.value[0]?.amount : null),
+    () => {
+        if (mode.value === 'mixed') recalcAmounts();
+    },
+);
 function chooseMode(m: Mode): void {
     mode.value = m;
+    if (m === 'mixed') {
+        const total = totals.value.total;
+        const half = Math.round(total / 200) * 100; // half, rounded to the rupee
+        people.value = [
+            {
+                ...newPerson(0),
+                payer: '',
+                method: 'cash',
+                amount: paisaToInput(half),
+            },
+            {
+                ...newPerson(1),
+                payer: '',
+                method: 'qr',
+                amount: paisaToInput(total - half),
+            },
+        ];
+        return;
+    }
     if (m === 'single') setPeople(1);
     else
         setPeople(
@@ -514,6 +549,7 @@ function pay(): void {
                 <button
                     v-for="m in [
                         ['single', 'One payment'],
+                        ['mixed', 'Cash + QR'],
                         ['amount', 'Split by amount'],
                         ['items', 'Split by items'],
                     ] as const"
@@ -531,7 +567,14 @@ function pay(): void {
                 </button>
             </div>
 
-            <div v-if="mode !== 'single'" class="flex items-center gap-3">
+            <p v-if="mode === 'mixed'" class="text-sm text-muted-foreground">
+                One guest pays in two ways. Type the cash part; the QR part is
+                the rest. Tap a method to change it (e.g. Cash + Card).
+            </p>
+            <div
+                v-if="mode === 'amount' || mode === 'items'"
+                class="flex items-center gap-3"
+            >
                 <Label>People</Label>
                 <button
                     type="button"
@@ -638,10 +681,15 @@ function pay(): void {
                 >
                     <div class="flex items-center gap-2">
                         <Input
-                            v-if="mode !== 'single'"
+                            v-if="mode === 'amount' || mode === 'items'"
                             v-model="p.payer"
                             class="h-9 w-32 font-semibold"
                         />
+                        <span
+                            v-else-if="mode === 'mixed'"
+                            class="font-semibold"
+                            >{{ i === 0 ? 'First part' : 'Rest' }}</span
+                        >
                         <span v-else class="font-semibold">Payment</span>
                         <div class="ml-auto flex items-center gap-1">
                             <span class="text-sm text-muted-foreground"
@@ -651,7 +699,10 @@ function pay(): void {
                                 v-model="p.amount"
                                 class="h-10 w-28 text-right font-bold tabular-nums"
                                 inputmode="decimal"
-                                :readonly="mode === 'single'"
+                                :readonly="
+                                    mode === 'single' ||
+                                    (mode === 'mixed' && i === 1)
+                                "
                             />
                         </div>
                     </div>

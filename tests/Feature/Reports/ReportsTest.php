@@ -8,9 +8,11 @@ use App\Enums\Role;
 use App\Models\DiningTable;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\Staff;
 use App\Models\User;
 use App\Reports\ReportCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 use ZipArchive;
@@ -86,6 +88,39 @@ class ReportsTest extends TestCase
         $this->actingAs($admin)->get(route('reports.pdf', 'daily-sales'))->assertOk()->assertSee('Daily sales')->assertSee('1,000.00');
         $this->assertDatabaseHas('audit_logs', ['action' => 'report.exported']);
         $this->actingAs($admin)->get(route('reports.excel', 'audit'))->assertForbidden();
+    }
+
+    public function test_cash_plus_qr_bill_shows_on_dashboard_and_payments_report(): void
+    {
+        $waiter = User::factory()->role(Role::Waiter)->create();
+        $this->actingAs($waiter)->post(route('pos.orders.store'), ['type' => 'dine_in', 'dining_table_id' => DiningTable::factory()->create()->id, 'guests' => 2]);
+        $order = Order::query()->latest('id')->firstOrFail();
+        $this->actingAs($waiter)->post(route('pos.orders.items.store', $order), ['menu_item_id' => MenuItem::factory()->create(['price' => '500.00'])->id, 'quantity' => 1]);
+        $this->actingAs($waiter)->post(route('pos.orders.kot', $order));
+        $this->actingAs(User::factory()->role(Role::Cashier)->create())->post(route('billing.settle', $order), ['payments' => [
+            ['method' => 'cash', 'amount' => '300.00'],
+            ['method' => 'qr', 'amount' => '200.00', 'qr_checked' => true, 'reference' => 'FP123'],
+        ]])->assertSessionHasNoErrors();
+
+        $owner = User::factory()->superAdmin()->create();
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('owner.mix.cash', 30000)->where('owner.mix.qr', 20000)
+            ->where('owner.paidHow.0.label', 'Cash + QR')->where('owner.paidHow.0.mixed', true)->where('owner.paidHow.0.amount', 50000));
+        $this->actingAs($owner)->get(route('reports.show', 'bill-payments'))->assertInertia(fn (Assert $page) => $page
+            ->where('data.rows.0.how', 'Cash + QR')->where('data.rows.0.cash', 30000)->where('data.rows.0.qr', 20000)->where('data.rows.0.refs', 'FP123'));
+    }
+
+    public function test_staff_in_and_out_reports(): void
+    {
+        $staff = new Staff;
+        $staff->forceFill(['name' => 'Sita', 'position' => 'Waiter', 'joined_on' => now()->subYear()->toDateString(), 'salary_type' => 'monthly', 'salary_amount' => '18000', 'weekly_off' => 6, 'shift_start' => '09:00', 'shift_end' => '17:00', 'is_active' => true])->save();
+        $today = now()->toDateString();
+        DB::table('attendances')->insert(['staff_id' => $staff->id, 'work_date' => $today, 'check_in_at' => $today.' 09:20:00', 'check_out_at' => $today.' 17:50:00', 'status' => 'late', 'created_at' => now(), 'updated_at' => now()]);
+        $owner = User::factory()->superAdmin()->create();
+        $this->actingAs($owner)->get(route('reports.show', ['attendance-daily', 'from' => $today, 'to' => $today]))->assertInertia(fn (Assert $page) => $page
+            ->where('data.rows.0.in', '09:20')->where('data.rows.0.out', '17:50')->where('data.rows.0.hours', '8:30')->where('data.rows.0.late', 20));
+        $this->actingAs($owner)->get(route('reports.show', ['attendance-monthly', 'from' => now()->startOfMonth()->toDateString(), 'to' => $today]))->assertInertia(fn (Assert $page) => $page
+            ->where('data.rows.0.worked', 1)->where('data.rows.0.late', 1)->where('data.rows.0.hours', '8:30')->where('data.rows.0.avg_in', '09:20'));
     }
 
     public function test_owner_dashboard_figures_and_plain_dashboard_for_staff(): void

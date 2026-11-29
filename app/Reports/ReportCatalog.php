@@ -21,6 +21,7 @@ final class ReportCatalog
         $sa = Permission::ManageSettings;
 
         return [
+            'bill-payments' => ['title' => 'Bill payments (cash, QR, mixed)', 'description' => 'Each bill with how much was paid by cash, QR, card, bank and due, and whether it was split', 'group' => 'Sales', 'permission' => $r],
             'daily-sales' => ['title' => 'Daily sales', 'description' => 'Sales per day by payment mode, discount, service charge, VAT and returns', 'group' => 'Sales', 'permission' => $r],
             'items' => ['title' => 'Items: sold, cost and profit', 'description' => 'Quantity, revenue, food cost, profit and margin per item (most and least ordered)', 'group' => 'Sales', 'permission' => $r],
             'categories' => ['title' => 'Category revenue', 'description' => 'Revenue per menu category', 'group' => 'Sales', 'permission' => $r],
@@ -36,6 +37,8 @@ final class ReportCatalog
             'stock' => ['title' => 'Stock', 'description' => 'Current stock and value, usage, wastage in the period', 'group' => 'Stock', 'permission' => $r],
             'kitchen-times' => ['title' => 'Kitchen times', 'description' => 'Average minutes from KOT to ready and to served, per station', 'group' => 'Staff', 'permission' => $r],
             'service-calls' => ['title' => 'Guest calls', 'description' => 'Calls per seat and average response time per waiter', 'group' => 'Staff', 'permission' => $r],
+            'attendance-daily' => ['title' => 'Staff in and out (daily)', 'description' => 'Every check-in and check-out with hours worked and minutes late, day by day', 'group' => 'Staff', 'permission' => $r],
+            'attendance-monthly' => ['title' => 'Staff attendance (monthly summary)', 'description' => 'Per person for the period: days present, late, leave, absent, total hours, average check-in', 'group' => 'Staff', 'permission' => $r],
             'staff' => ['title' => 'Staff', 'description' => 'Attendance and sales per waiter', 'group' => 'Staff', 'permission' => $r],
             'profit-loss' => ['title' => 'Profit and loss', 'description' => 'Income, cost of goods, expenses, net profit; kitchen and bar P/L', 'group' => 'Owner', 'permission' => $sa],
             'trial-balance' => ['title' => 'Trial balance', 'description' => 'Every ledger account with debit and credit totals for the period', 'group' => 'Owner', 'permission' => $sa],

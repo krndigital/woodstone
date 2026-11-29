@@ -48,6 +48,9 @@ final class ReportBuilder
             'supplier-payable' => self::supplierPayable(),
             'stock' => self::stock($p),
             'staff' => self::staff($p),
+            'attendance-daily' => self::attendanceDaily($p),
+            'attendance-monthly' => self::attendanceMonthly($p),
+            'bill-payments' => self::billPayments($p),
             'profit-loss' => self::profitLoss($p),
             'audit' => self::audit($p),
             'payables-ageing' => self::payablesAgeing(),
@@ -359,6 +362,126 @@ final class ReportBuilder
         }
 
         return ['columns' => self::cols([['item', 'Item'], ['unit', 'Unit'], ['purchased', 'Bought', 'qty'], ['used', 'Used in sales', 'qty'], ['wastage', 'Wastage + staff meal', 'qty'], ['on_hand', 'On hand now', 'qty'], ['value', 'Value now', 'money'], ['low', 'Alert']]), 'rows' => $rows, 'totals' => self::sum($rows, ['value'], 'item'), 'notes' => ['Bought / used / wastage are for the selected period; on hand and value are as of now.']];
+    }
+
+    /**
+     * Staff in and out, one row per person per day (FR-13.2).
+     *
+     * @return array{columns: list<array{key: string, label: string, type: string}>, rows: list<array<string, mixed>>, totals: array<string, mixed>|null, notes: list<string>}
+     */
+    private static function attendanceDaily(Period $p): array
+    {
+        $rows = [];
+        $records = DB::table('attendances')->join('staff', 'staff.id', '=', 'attendances.staff_id')
+            ->whereBetween('attendances.work_date', [$p->fromDate(), $p->toDate()])
+            ->orderByDesc('attendances.work_date')->orderBy('staff.name')
+            ->get(['attendances.work_date', 'attendances.check_in_at', 'attendances.check_out_at', 'attendances.status', 'attendances.note', 'staff.name', 'staff.position', 'staff.shift_start', 'staff.shift_end']);
+        foreach ($records as $a) {
+            $date = substr((string) $a->work_date, 0, 10);
+            $in = $a->check_in_at !== null ? CarbonImmutable::parse((string) $a->check_in_at) : null;
+            $out = $a->check_out_at !== null ? CarbonImmutable::parse((string) $a->check_out_at) : null;
+            $late = 0;
+            if ($in !== null && $a->shift_start !== null) {
+                $start = CarbonImmutable::parse($date.' '.substr((string) $a->shift_start, 0, 5));
+                $late = max(0, (int) round($start->diffInMinutes($in, false)));
+            }
+            $minutes = $in !== null && $out !== null ? max(0, (int) round($in->diffInMinutes($out))) : 0;
+            $rows[] = [
+                'date' => $date, 'bs' => BsDate::format(CarbonImmutable::parse($date)),
+                'name' => (string) $a->name, 'position' => (string) $a->position,
+                'shift' => $a->shift_start !== null ? substr((string) $a->shift_start, 0, 5).'–'.substr((string) $a->shift_end, 0, 5) : '',
+                'in' => $in?->format('H:i') ?? '—', 'out' => $out?->format('H:i') ?? ($in !== null ? 'not yet' : '—'),
+                'hours' => $minutes > 0 ? sprintf('%d:%02d', intdiv($minutes, 60), $minutes % 60) : '—',
+                'late' => $late, 'status' => ucfirst((string) $a->status), 'note' => (string) ($a->note ?? ''),
+            ];
+        }
+
+        return [
+            'columns' => self::cols([['date', 'Date (AD)'], ['bs', 'Date (BS)'], ['name', 'Staff'], ['position', 'Position'], ['shift', 'Shift'], ['in', 'In'], ['out', 'Out'], ['hours', 'Hours'], ['late', 'Minutes late', 'int'], ['status', 'Status'], ['note', 'Note']]),
+            'rows' => $rows, 'totals' => null,
+            'notes' => ['Times are Nepal time. "Not yet" = checked in but not out. Choose Today for the daily sheet, or any dates.'],
+        ];
+    }
+
+    /**
+     * Attendance summary per person for the chosen period (monthly by default) (FR-13.2).
+     *
+     * @return array{columns: list<array{key: string, label: string, type: string}>, rows: list<array<string, mixed>>, totals: array<string, mixed>|null, notes: list<string>}
+     */
+    private static function attendanceMonthly(Period $p): array
+    {
+        $by = [];
+        foreach (DB::table('attendances')->whereBetween('work_date', [$p->fromDate(), $p->toDate()])->get(['staff_id', 'status', 'check_in_at', 'check_out_at']) as $a) {
+            $id = (int) $a->staff_id;
+            $by[$id] ??= ['present' => 0, 'late' => 0, 'leave' => 0, 'absent' => 0, 'minutes' => 0, 'in_sum' => 0, 'in_n' => 0];
+            $status = (string) $a->status;
+            if (isset($by[$id][$status])) {
+                $by[$id][$status]++;
+            }
+            if ($a->check_in_at !== null) {
+                $in = CarbonImmutable::parse((string) $a->check_in_at);
+                $by[$id]['in_sum'] += $in->hour * 60 + $in->minute;
+                $by[$id]['in_n']++;
+                if ($a->check_out_at !== null) {
+                    $by[$id]['minutes'] += max(0, (int) round($in->diffInMinutes(CarbonImmutable::parse((string) $a->check_out_at))));
+                }
+            }
+        }
+        $rows = [];
+        foreach (Staff::query()->where('is_active', true)->orderBy('name')->get() as $s) {
+            $d = $by[$s->id] ?? ['present' => 0, 'late' => 0, 'leave' => 0, 'absent' => 0, 'minutes' => 0, 'in_sum' => 0, 'in_n' => 0];
+            $worked = $d['present'] + $d['late'];
+            $avgIn = $d['in_n'] > 0 ? intdiv($d['in_sum'], $d['in_n']) : null;
+            $rows[] = [
+                'name' => $s->name, 'position' => (string) $s->position,
+                'present' => $d['present'], 'late' => $d['late'], 'worked' => $worked, 'leave' => $d['leave'], 'absent' => $d['absent'],
+                'hours' => sprintf('%d:%02d', intdiv($d['minutes'], 60), $d['minutes'] % 60),
+                'avg_hours' => $worked > 0 ? number_format($d['minutes'] / 60 / $worked, 1) : '—',
+                'avg_in' => $avgIn !== null ? sprintf('%02d:%02d', intdiv($avgIn, 60), $avgIn % 60) : '—',
+            ];
+        }
+
+        return [
+            'columns' => self::cols([['name', 'Staff'], ['position', 'Position'], ['worked', 'Days worked', 'int'], ['present', 'On time', 'int'], ['late', 'Late', 'int'], ['leave', 'Leave', 'int'], ['absent', 'Absent', 'int'], ['hours', 'Total hours'], ['avg_hours', 'Avg hours / day'], ['avg_in', 'Avg check-in']]),
+            'rows' => $rows, 'totals' => self::sum($rows, ['worked', 'present', 'late', 'leave', 'absent'], 'name'),
+            'notes' => ['Choose This month or Last month for the monthly sheet. Days without a record are not counted as absent; mark them on Staff & salary.'],
+        ];
+    }
+
+    /**
+     * Each bill with how it was paid, so mixed cash + QR bills are easy to check (FR-4.6).
+     *
+     * @return array{columns: list<array{key: string, label: string, type: string}>, rows: list<array<string, mixed>>, totals: array<string, mixed>|null, notes: list<string>}
+     */
+    private static function billPayments(Period $p): array
+    {
+        $methods = ['cash', 'qr', 'card', 'bank', 'due', 'points', 'advance'];
+        $bills = [];
+        foreach (DB::table('bill_payments')->join('bills', 'bills.id', '=', 'bill_payments.bill_id')->whereBetween('bills.created_at', $p->between())
+            ->orderByDesc('bills.id')->get(['bills.id', 'bills.number', 'bills.created_at', 'bills.total', 'bill_payments.method', 'bill_payments.amount', 'bill_payments.reference']) as $r) {
+            $id = (int) $r->id;
+            $bills[$id] ??= ['bill' => (string) $r->number, 'time' => substr((string) $r->created_at, 0, 16), 'total' => Money::toPaisa((string) $r->total), 'refs' => []] + array_fill_keys($methods, 0);
+            $m = (string) $r->method;
+            if (in_array($m, $methods, true)) {
+                $bills[$id][$m] += Money::toPaisa((string) $r->amount);
+            }
+            if ($r->reference !== null && $r->reference !== '') {
+                $bills[$id]['refs'][] = (string) $r->reference;
+            }
+        }
+        $rows = [];
+        foreach ($bills as $b) {
+            $used = array_values(array_filter($methods, fn (string $m): bool => $b[$m] > 0));
+            $b['how'] = implode(' + ', array_map(fn (string $m): string => PaymentMethod::from($m)->label(), $used)) ?: '—';
+            $b['refs'] = implode(', ', $b['refs']);
+            $rows[] = $b;
+        }
+
+        return [
+            'columns' => self::cols([['bill', 'Bill'], ['time', 'Time'], ['how', 'Paid by'], ['cash', 'Cash', 'money'], ['qr', 'QR', 'money'], ['card', 'Card', 'money'], ['bank', 'Bank', 'money'], ['due', 'On due', 'money'], ['points', 'Points', 'money'], ['advance', 'Advance', 'money'], ['total', 'Bill total', 'money'], ['refs', 'QR / card ref']]),
+            'rows' => $rows, 'totals' => self::sum($rows, array_merge($methods, ['total']), 'bill'),
+            'notes' => ['A bill paid partly in cash and partly by QR shows "Cash + QR". Cash and QR totals here should match the cash book for the same days.'],
+        ];
     }
 
     /**

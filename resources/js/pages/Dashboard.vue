@@ -40,6 +40,7 @@ type Owner = {
         profit: number;
     };
     mix: Record<string, number>;
+    paidHow: { label: string; bills: number; amount: number; mixed: boolean }[];
     topItems: { name: string; qty: number; revenue: number }[];
     trend: { date: string; sales: number }[];
     running: {
@@ -331,6 +332,42 @@ const quick = computed(() =>
                             >No payments yet.</span
                         >
                     </div>
+                    <table
+                        v-if="owner.paidHow.length"
+                        class="mt-2 w-full text-sm"
+                    >
+                        <thead class="text-left text-xs text-muted-foreground">
+                            <tr>
+                                <th class="py-1">How bills were paid</th>
+                                <th class="py-1 text-right">Bills</th>
+                                <th class="py-1 text-right">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="w in owner.paidHow"
+                                :key="w.label"
+                                class="border-t"
+                            >
+                                <td class="py-1.5">
+                                    {{ w.label
+                                    }}<span
+                                        v-if="w.mixed"
+                                        class="ml-1 rounded bg-amber-100 px-1.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
+                                        >split</span
+                                    >
+                                </td>
+                                <td class="py-1.5 text-right tabular-nums">
+                                    {{ w.bills }}
+                                </td>
+                                <td
+                                    class="py-1.5 text-right font-semibold tabular-nums"
+                                >
+                                    {{ rs(w.amount) }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </section>
 
                 <section class="flex flex-col gap-2 rounded-xl border p-4">
