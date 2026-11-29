@@ -95,7 +95,7 @@ class SettingsController extends Controller
     /**
      * Install / home-screen icons follow the logo; the old ones are removed.
      *
-     * @param  array<string, string>  $icons
+     * @param  array<int, string>  $icons
      */
     private function replaceAppIcons(array $icons, User $user): void
     {

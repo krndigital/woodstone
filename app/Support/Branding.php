@@ -25,7 +25,7 @@ final class Branding
      * Square PNG app icons (install icon, home screen) made from the uploaded logo with GD:
      * the logo centred on white with a margin. Returns [] when GD is missing or the image can't be read.
      *
-     * @return array<string, string> size => public-disk path
+     * @return array<int, string> size => public-disk path
      */
     public static function makeIcons(string $logoPath): array
     {
@@ -56,7 +56,7 @@ final class Branding
             $png = (string) ob_get_clean();
             $path = "branding/app-icon-{$size}-".substr(sha1($logoPath), 0, 8).'.png';
             $disk->put($path, $png);
-            $out[(string) $size] = $path;
+            $out[$size] = $path;
         }
 
         return $out;
