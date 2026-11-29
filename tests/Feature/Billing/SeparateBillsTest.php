@@ -75,7 +75,7 @@ class SeparateBillsTest extends TestCase
 
         $this->actingAs($waiter)->patch(route('pos.items.guest', $shared), ['guest' => 'Friends'])->assertSessionHasNoErrors();
         $this->actingAs(User::factory()->role(Role::Kitchen)->create())->patch(route('pos.items.guest', $shared), ['guest' => 'Hack'])->assertForbidden();
-        $this->assertSame(['Friends', 'Ram'], $order->items()->orderBy('guest')->pluck('guest')->all());
+        $this->assertEqualsCanonicalizing(['Friends', 'Ram'], $order->items()->pluck('guest')->all());
 
         $this->actingAs($waiter)->post(route('pos.orders.kot', $order));
         $this->actingAs(User::factory()->role(Role::Cashier)->create())->get(route('billing.checkout', $order))
