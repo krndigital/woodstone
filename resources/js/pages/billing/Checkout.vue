@@ -1001,7 +1001,7 @@ function pay(): void {
                     </div>
                 </div>
                 <button
-                    v-if="(can.discount || can.approve) && mode !== 'bills'"
+                    v-if="(can.discount || can.approve)"
                     type="button"
                     class="flex h-9 items-center justify-center gap-1 rounded-md border text-xs font-semibold"
                     @click="complimentary"

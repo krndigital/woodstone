@@ -66,6 +66,7 @@ class SeparateBillsTest extends TestCase
     public function test_rules(): void
     {
         [$order, $momo] = $this->cabinOrder();
+        $this->app['auth']->forgetGuards();
         $this->post(route('billing.settle-separately', $order), [])->assertRedirect(route('login'));
         $this->actingAs(User::factory()->role(Role::Waiter)->create())->post(route('billing.settle-separately', $order), ['parts' => []])->assertForbidden();
         $this->actingAs(User::factory()->role(Role::Cashier)->create())->post(route('billing.settle-separately', $order), ['parts' => [
