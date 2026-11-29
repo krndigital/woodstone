@@ -505,7 +505,7 @@ function pay(): void {
             </div>
 
             <div
-                v-if="customers.length || can.due"
+                v-if="(customers.length || can.due) && mode !== 'bills'"
                 class="flex flex-col gap-2 rounded-xl border p-3"
             >
                 <div class="text-xs font-semibold text-muted-foreground">
