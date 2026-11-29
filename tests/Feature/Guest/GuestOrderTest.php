@@ -40,6 +40,9 @@ class GuestOrderTest extends TestCase
         // A second order waits until staff handle the first.
         $this->post($url, ['items' => [['menu_item_id' => $tea->id, 'quantity' => 1]]])->assertSessionHasErrors('items');
 
+        // Guests can't accept it themselves.
+        $this->postJson(route('calls.orders.accept', $guestOrder))->assertUnauthorized();
+
         // It rings for staff with the lines and total.
         $waiter = User::factory()->role(Role::Waiter)->create();
         $this->actingAs($waiter)->getJson(route('calls.pending'))->assertOk()
@@ -47,8 +50,7 @@ class GuestOrderTest extends TestCase
             ->assertJsonPath('calls.0.order.total', '390.00')
             ->assertJsonPath('calls.0.order.lines.0.quantity', 2);
 
-        // Guests can't accept; kitchen staff can't either.
-        $this->postJson(route('calls.orders.accept', $guestOrder))->assertUnauthorized();
+        // Kitchen staff can't accept it.
         $this->actingAs(User::factory()->role(Role::Kitchen)->create())->postJson(route('calls.orders.accept', $guestOrder))->assertForbidden();
 
         $this->actingAs($waiter)->postJson(route('calls.orders.accept', $guestOrder))->assertOk()->assertJsonPath('added', 2);

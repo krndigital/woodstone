@@ -35,6 +35,6 @@ class GuestOrderRequest extends FormRequest
         /** @var list<array{menu_item_id: int|string, quantity: int|string}> $items */
         $items = (array) $this->input('items', []);
 
-        return array_values(array_map(fn (array $l): array => ['menu_item_id' => (int) $l['menu_item_id'], 'quantity' => (int) $l['quantity']], $items));
+        return array_map(fn (array $l): array => ['menu_item_id' => (int) $l['menu_item_id'], 'quantity' => (int) $l['quantity']], $items);
     }
 }
