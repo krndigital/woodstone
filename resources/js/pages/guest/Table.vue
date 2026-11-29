@@ -115,6 +115,8 @@ function sendOrder(): void {
     orderForm.submit(GuestController.order(props.token), {
         preserveScroll: true,
         onSuccess: () => {
+            if (status.value)
+                status.value.order = { status: 'pending', reason: null };
             cart.value = {};
             cartOpen.value = false;
             orderForm.reset();
@@ -134,7 +136,17 @@ async function check(): Promise<void> {
             }).url,
             { headers: { Accept: 'application/json' } },
         );
-        if (res.ok) status.value = await res.json();
+        if (res.ok) {
+            const was = status.value?.order?.status;
+            status.value = await res.json();
+            // Accepted order opened the table: refresh so "Call staff" buttons unlock.
+            if (
+                was !== 'accepted' &&
+                status.value?.order?.status === 'accepted'
+            ) {
+                router.reload({ only: ['table'] });
+            }
+        }
         if (status.value?.status === 'done') clearInterval(poll);
     } catch {
         /* offline: try again next tick */
