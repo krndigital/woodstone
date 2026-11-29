@@ -21,7 +21,7 @@ final class AddOrderItem
     /**
      * @param  list<int>  $modifierIds
      */
-    public function handle(Order $order, MenuItem $menuItem, int $quantity, array $modifierIds, ?string $note, User $user): OrderItem
+    public function handle(Order $order, MenuItem $menuItem, int $quantity, array $modifierIds, ?string $note, User $user, ?string $guest = null): OrderItem
     {
         EnsureOrderOpen::check($order);
 
@@ -41,7 +41,7 @@ final class AddOrderItem
             $snapshot[] = ['id' => $modifier->id, 'name' => $modifier->name, 'price' => $modifier->price];
         }
 
-        return DB::transaction(function () use ($order, $menuItem, $quantity, $note, $user, $unit, $snapshot): OrderItem {
+        return DB::transaction(function () use ($order, $menuItem, $quantity, $note, $user, $unit, $snapshot, $guest): OrderItem {
             $line = new OrderItem;
             $line->forceFill([
                 'order_id' => $order->id,
@@ -53,6 +53,7 @@ final class AddOrderItem
                 'quantity' => $quantity,
                 'line_total' => Money::fromPaisa($unit * $quantity),
                 'note' => $note,
+                'guest' => $guest !== null && trim($guest) !== '' ? mb_substr(trim($guest), 0, 40) : null,
                 'status' => OrderItemStatus::Draft,
                 'added_by' => $user->id,
             ])->save();

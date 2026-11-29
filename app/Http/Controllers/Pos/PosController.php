@@ -21,6 +21,7 @@ use App\Http\Requests\Pos\CancelOrderRequest;
 use App\Http\Requests\Pos\MergeOrderRequest;
 use App\Http\Requests\Pos\MoveOrderRequest;
 use App\Http\Requests\Pos\OpenOrderRequest;
+use App\Http\Requests\Pos\SetGuestRequest;
 use App\Http\Requests\Pos\SimplePosRequest;
 use App\Http\Requests\Pos\UpdateItemRequest;
 use App\Http\Requests\Pos\VoidItemRequest;
@@ -115,7 +116,19 @@ class PosController extends Controller
             $modifierIds,
             $request->filled('note') ? $request->string('note')->trim()->toString() : null,
             $request->actor(),
+            $request->filled('guest') ? $request->string('guest')->trim()->toString() : null,
         );
+
+        return back();
+    }
+
+    /**
+     * Who ordered an item in a shared table / cabin (separate bills). Allowed until the bill is paid.
+     */
+    public function setGuest(SetGuestRequest $request, OrderItem $orderItem): RedirectResponse
+    {
+        EnsureOrderOpen::check($orderItem->order);
+        $orderItem->forceFill(['guest' => $request->filled('guest') ? mb_substr($request->string('guest')->trim()->toString(), 0, 40) : null])->save();
 
         return back();
     }

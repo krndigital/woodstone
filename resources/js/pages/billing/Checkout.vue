@@ -34,6 +34,7 @@ type Line = {
     line_total: string;
     status: string;
     modifiers: { name: string }[];
+    guest: string | null;
 };
 type Customer = {
     id: number;
@@ -357,6 +358,35 @@ function take(line: Line, person: number, delta: number): void {
 }
 
 setPeople(1);
+
+// Items were taken per person on the POS: open Separate bills already filled in.
+(() => {
+    const names = [
+        ...new Set(
+            lines.value.map((l) => l.guest).filter((g): g is string => !!g),
+        ),
+    ];
+    if (
+        names.length === 0 ||
+        (names.length === 1 && lines.value.every((l) => l.guest === names[0]))
+    )
+        return;
+    const shared = lines.value.some((l) => !l.guest);
+    chooseMode('bills');
+    setPeople(Math.min(10, names.length + (shared ? 1 : 0)));
+    names.slice(0, 10).forEach((n, i) => (people.value[i].payer = n));
+    if (shared && people.value[names.length])
+        people.value[names.length].payer = 'Shared';
+    lines.value.forEach((l) => {
+        const idx = l.guest ? names.indexOf(l.guest) : names.length;
+        if (idx >= 0 && idx < people.value.length) {
+            itemShare[l.id] = people.value.map((_, i) =>
+                i === idx ? l.quantity : 0,
+            );
+        }
+    });
+    recalcAmounts();
+})();
 watch(() => totals.value.total, recalcAmounts);
 
 const paidSum = computed(() =>

@@ -51,6 +51,7 @@ type Line = {
     quantity: number;
     line_total: string;
     note: string | null;
+    guest: string | null;
     status: 'draft' | 'sent' | 'preparing' | 'ready' | 'served' | 'void';
     status_label: string;
     void_reason: string | null;
@@ -123,13 +124,54 @@ const addForm = useForm({
     quantity: 1,
     modifier_ids: [] as number[],
     note: '',
+    guest: '',
 });
+
+/* who is ordering: people or groups sharing this table / cabin (separate bills later) */
+const extraGuests = ref<string[]>([]);
+const guests = computed(() => {
+    const names = new Set<string>();
+    props.order.items.forEach(
+        (l) => l.guest && l.status !== 'void' && names.add(l.guest),
+    );
+    extraGuests.value.forEach((g) => names.add(g));
+    return [...names];
+});
+const currentGuest = ref('');
+const newGuest = ref('');
+const addingGuest = ref(false);
+function addGuest(): void {
+    const name = newGuest.value.trim().slice(0, 40);
+    if (name === '') return;
+    if (!guests.value.includes(name)) extraGuests.value.push(name);
+    currentGuest.value = name;
+    newGuest.value = '';
+    addingGuest.value = false;
+}
+const perGuest = computed(() => {
+    const totals = new Map<string, number>();
+    props.order.items
+        .filter((l) => l.status !== 'void')
+        .forEach((l) => {
+            const k = l.guest ?? '';
+            totals.set(k, (totals.get(k) ?? 0) + toPaisa(l.line_total));
+        });
+    return [...totals.entries()].map(([name, paisa]) => ({ name, paisa }));
+});
+function setLineGuest(line: Line, guest: string): void {
+    router.patch(
+        PosController.setGuest(line.id).url,
+        { guest: guest || null },
+        { preserveScroll: true },
+    );
+}
 
 function tapItem(item: MenuItem): void {
     if (!item.orderable) return;
     addForm.reset();
     addForm.clearErrors();
     addForm.menu_item_id = item.id;
+    addForm.guest = currentGuest.value;
     if (item.modifiers.length > 0) {
         picking.value = item;
         return;
@@ -310,6 +352,47 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                     {{ c.name }}
                 </button>
             </div>
+            <div
+                class="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/40 p-2"
+            >
+                <span class="text-xs font-semibold text-muted-foreground"
+                    >Who's ordering?</span
+                >
+                <button
+                    v-for="g in ['', ...guests]"
+                    :key="g || '-shared-'"
+                    type="button"
+                    class="h-9 rounded-full border px-3 text-sm font-semibold"
+                    :class="
+                        currentGuest === g
+                            ? 'border-orange-600 bg-orange-600 text-white'
+                            : 'bg-background'
+                    "
+                    @click="currentGuest = g"
+                >
+                    {{ g || 'Everyone / shared' }}
+                </button>
+                <template v-if="addingGuest">
+                    <Input
+                        v-model="newGuest"
+                        class="h-9 w-36"
+                        placeholder="Name, e.g. Ram"
+                        maxlength="40"
+                        @keydown.enter.prevent="addGuest"
+                    />
+                    <Button type="button" size="sm" @click="addGuest"
+                        >Add</Button
+                    >
+                </template>
+                <button
+                    v-else
+                    type="button"
+                    class="h-9 rounded-full border border-dashed px-3 text-sm font-semibold text-orange-700"
+                    @click="addingGuest = true"
+                >
+                    + Person / group
+                </button>
+            </div>
             <InputError
                 :message="addForm.errors.menu_item_id || orderError(addForm)"
             />
@@ -389,6 +472,17 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                 </p>
 
                 <div
+                    v-if="perGuest.length > 1"
+                    class="flex flex-wrap gap-2 rounded-lg bg-muted/60 p-2 text-xs"
+                >
+                    <span
+                        v-for="g in perGuest"
+                        :key="g.name"
+                        class="rounded-full bg-background px-2 py-1 font-semibold"
+                        >{{ g.name || 'Shared' }} · {{ rs(g.paisa) }}</span
+                    >
+                </div>
+                <div
                     v-for="line in [...sent, ...drafts]"
                     :key="line.id"
                     class="flex items-center gap-2 rounded-lg border p-2"
@@ -422,6 +516,26 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                         >
                             » {{ line.note }}
                         </div>
+                        <select
+                            v-if="
+                                line.status !== 'void' &&
+                                (guests.length || line.guest)
+                            "
+                            class="mt-0.5 h-7 max-w-40 rounded border bg-background px-1 text-xs font-semibold"
+                            :value="line.guest ?? ''"
+                            aria-label="Who ordered this"
+                            @change="
+                                setLineGuest(
+                                    line,
+                                    ($event.target as HTMLSelectElement).value,
+                                )
+                            "
+                        >
+                            <option value="">Everyone / shared</option>
+                            <option v-for="g in guests" :key="g" :value="g">
+                                {{ g }}
+                            </option>
+                        </select>
                         <div
                             v-if="line.void_reason"
                             class="truncate text-xs text-red-600"

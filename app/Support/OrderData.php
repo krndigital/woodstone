@@ -65,6 +65,7 @@ final class OrderData
             'quantity' => $i->quantity,
             'line_total' => $i->line_total,
             'note' => $i->note,
+            'guest' => $i->guest,
             'status' => $i->status->value,
             'status_label' => $i->status->label(),
             'void_reason' => $i->void_reason,

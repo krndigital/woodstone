@@ -63,6 +63,25 @@ class SeparateBillsTest extends TestCase
         $this->assertSame(4, (int) OrderItem::query()->sum('quantity'));
     }
 
+    public function test_items_are_taken_per_person_on_the_pos(): void
+    {
+        $waiter = User::factory()->role(Role::Waiter)->create();
+        $this->actingAs($waiter)->post(route('pos.orders.store'), ['type' => 'dine_in', 'dining_table_id' => DiningTable::factory()->create()->id, 'guests' => 4]);
+        $order = Order::query()->latest('id')->firstOrFail();
+        $this->actingAs($waiter)->post(route('pos.orders.items.store', $order), ['menu_item_id' => MenuItem::factory()->create()->id, 'quantity' => 1, 'guest' => 'Ram'])->assertSessionHasNoErrors();
+        $this->actingAs($waiter)->post(route('pos.orders.items.store', $order), ['menu_item_id' => MenuItem::factory()->create()->id, 'quantity' => 2, 'guest' => str_repeat('x', 41)])->assertSessionHasErrors('guest');
+        $this->actingAs($waiter)->post(route('pos.orders.items.store', $order), ['menu_item_id' => MenuItem::factory()->create()->id, 'quantity' => 2])->assertSessionHasNoErrors();
+        $shared = $order->items()->whereNull('guest')->firstOrFail();
+
+        $this->actingAs($waiter)->patch(route('pos.items.guest', $shared), ['guest' => 'Friends'])->assertSessionHasNoErrors();
+        $this->actingAs(User::factory()->role(Role::Kitchen)->create())->patch(route('pos.items.guest', $shared), ['guest' => 'Hack'])->assertForbidden();
+        $this->assertSame(['Friends', 'Ram'], $order->items()->orderBy('guest')->pluck('guest')->all());
+
+        $this->actingAs($waiter)->post(route('pos.orders.kot', $order));
+        $this->actingAs(User::factory()->role(Role::Cashier)->create())->get(route('billing.checkout', $order))
+            ->assertInertia(fn ($page) => $page->where('order.items.0.guest', 'Ram'));
+    }
+
     public function test_rules(): void
     {
         [$order, $momo] = $this->cabinOrder();

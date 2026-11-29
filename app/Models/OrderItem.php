@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property list<array{id: int, name: string, price: string}>|null $modifiers
  * @property int $quantity
  * @property string $line_total
+ * @property string|null $guest
  * @property string|null $note
  * @property OrderItemStatus $status
  * @property int $added_by

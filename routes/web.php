@@ -108,6 +108,7 @@ Route::middleware('auth')->group(function () {
         Route::post('orders/{order}/merge', [PosController::class, 'merge'])->name('orders.merge');
         Route::post('orders/{order}/cancel', [PosController::class, 'cancel'])->name('orders.cancel');
         Route::patch('order-items/{orderItem}', [PosController::class, 'updateItem'])->name('items.update');
+        Route::patch('order-items/{orderItem}/guest', [PosController::class, 'setGuest'])->name('items.guest');
         Route::delete('order-items/{orderItem}', [PosController::class, 'removeItem'])->name('items.destroy');
         Route::post('order-items/{orderItem}/void', [PosController::class, 'voidItem'])->middleware('throttle:10,1')->name('items.void');
         Route::patch('order-items/{orderItem}/served', [PosController::class, 'markServed'])->name('items.served');

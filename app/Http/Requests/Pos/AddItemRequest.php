@@ -19,6 +19,7 @@ class AddItemRequest extends PosRequest
             'modifier_ids' => ['nullable', 'array', 'max:10'],
             'modifier_ids.*' => ['integer', 'distinct'],
             'note' => ['nullable', 'string', 'max:120'],
+            'guest' => ['nullable', 'string', 'max:40'],
         ];
     }
 }
