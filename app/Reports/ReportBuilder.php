@@ -373,7 +373,7 @@ final class ReportBuilder
     {
         $rows = [];
         $records = DB::table('attendances')->join('staff', 'staff.id', '=', 'attendances.staff_id')
-            ->whereBetween('attendances.work_date', [$p->fromDate(), $p->toDate()])
+            ->whereBetween('attendances.work_date', [$p->fromDate(), $p->toDate().' 23:59:59'])
             ->orderByDesc('attendances.work_date')->orderBy('staff.name')
             ->get(['attendances.work_date', 'attendances.check_in_at', 'attendances.check_out_at', 'attendances.status', 'attendances.note', 'staff.name', 'staff.position', 'staff.shift_start', 'staff.shift_end']);
         foreach ($records as $a) {
@@ -411,7 +411,7 @@ final class ReportBuilder
     private static function attendanceMonthly(Period $p): array
     {
         $by = [];
-        foreach (DB::table('attendances')->whereBetween('work_date', [$p->fromDate(), $p->toDate()])->get(['staff_id', 'status', 'check_in_at', 'check_out_at']) as $a) {
+        foreach (DB::table('attendances')->whereBetween('work_date', [$p->fromDate(), $p->toDate().' 23:59:59'])->get(['staff_id', 'status', 'check_in_at', 'check_out_at']) as $a) {
             $id = (int) $a->staff_id;
             $by[$id] ??= ['present' => 0, 'late' => 0, 'leave' => 0, 'absent' => 0, 'minutes' => 0, 'in_sum' => 0, 'in_n' => 0];
             $status = (string) $a->status;
