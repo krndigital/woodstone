@@ -22,27 +22,54 @@ export function unlockSound(): void {
     }
 }
 
-/** Rings `repeats` times (about 1.5 s each). A QR order rings longer and higher. */
-export function ring(type: string, repeats = 3): void {
+/**
+ * How a table and a cabin sound, so staff know where to go without looking:
+ * table = quick sharp beeps; cabin = a slower "ding-dong" bell, lower and rounder.
+ */
+const PLACE = {
+    table: {
+        wave: 'square' as OscillatorType,
+        step: 0.18,
+        ring: 0.17,
+        pitch: 1,
+        intro: [] as number[],
+    },
+    cabin: {
+        wave: 'sine' as OscillatorType,
+        step: 0.32,
+        ring: 0.6,
+        pitch: 0.75,
+        intro: [1319, 1047],
+    },
+};
+
+/** Rings `repeats` times. A QR order rings longer and higher; a cabin sounds like a bell. */
+export function ring(type: string, repeats = 3, place: string = 'table'): void {
     try {
         ctx ??= new AudioContext();
         if (ctx.state === 'suspended') void ctx.resume();
-        const notes = MELODY[type] ?? MELODY.waiter;
-        const step = 0.18;
-        const round = notes.length * step + 0.35;
+        const p = place === 'cabin' ? PLACE.cabin : PLACE.table;
+        const notes = [
+            ...p.intro,
+            ...(MELODY[type] ?? MELODY.waiter).map((f) => f * p.pitch),
+        ];
+        const round = notes.length * p.step + 0.4;
         for (let r = 0; r < repeats; r++) {
             notes.forEach((f, i) => {
-                const t = ctx!.currentTime + r * round + i * step;
+                const t = ctx!.currentTime + r * round + i * p.step;
                 const o = ctx!.createOscillator();
                 const g = ctx!.createGain();
-                o.type = 'square';
+                o.type = p.wave;
                 o.frequency.value = f;
                 g.gain.setValueAtTime(0.0001, t);
-                g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
-                g.gain.exponentialRampToValueAtTime(0.0001, t + step - 0.01);
+                g.gain.exponentialRampToValueAtTime(
+                    place === 'cabin' ? 0.6 : 0.35,
+                    t + 0.02,
+                );
+                g.gain.exponentialRampToValueAtTime(0.0001, t + p.ring);
                 o.connect(g).connect(ctx!.destination);
                 o.start(t);
-                o.stop(t + step);
+                o.stop(t + p.ring + 0.02);
             });
         }
         navigator.vibrate?.([400, 150, 400, 150, 400]);

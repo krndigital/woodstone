@@ -48,7 +48,7 @@ class ServiceCallController extends Controller
                 $guestOrder = $c->type === 'order' ? GuestOrder::query()->where('service_call_id', $c->id)->first() : null;
 
                 return [
-                    'id' => $c->id, 'table' => $c->diningTable->label(), 'type' => $c->type, 'type_label' => $c->typeLabel(),
+                    'id' => $c->id, 'table' => $c->diningTable->label(), 'place' => $c->diningTable->kind->value, 'type' => $c->type, 'type_label' => $c->typeLabel(),
                     'note' => $c->note, 'status' => $c->status, 'accepted_by' => $c->acceptor?->name,
                     'created_at' => $c->created_at?->toIso8601String(),
                     'order' => $guestOrder === null ? null : ['id' => $guestOrder->id, 'note' => $guestOrder->note] + $guestOrder->summary(),

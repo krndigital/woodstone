@@ -46,7 +46,7 @@ class GuestOrderTest extends TestCase
         // It rings for staff with the lines and total.
         $waiter = User::factory()->role(Role::Waiter)->create();
         $this->actingAs($waiter)->getJson(route('calls.pending'))->assertOk()
-            ->assertJsonPath('calls.0.type', 'order')
+            ->assertJsonPath('calls.0.type', 'order')->assertJsonPath('calls.0.place', 'table')
             ->assertJsonPath('calls.0.order.total', '390.00')
             ->assertJsonPath('calls.0.order.lines.0.quantity', 2);
 

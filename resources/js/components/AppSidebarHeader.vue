@@ -32,7 +32,9 @@ onMounted(() => {
 });
 async function enableAlerts(): Promise<void> {
     unlockSound();
-    ring('order', 1);
+    // Test both: tables beep, cabins ring like a bell.
+    ring('waiter', 1, 'table');
+    setTimeout(() => ring('waiter', 1, 'cabin'), 1800);
     alertsOn.value = (await askNotifications()) === 'granted';
 }
 function toggleTheme(): void {

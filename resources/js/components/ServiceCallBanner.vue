@@ -9,6 +9,7 @@ import { notify, ring } from '@/lib/ring';
 type Call = {
     id: number;
     table: string;
+    place: 'table' | 'cabin';
     type: string;
     type_label: string;
     note: string | null;
@@ -56,7 +57,7 @@ async function load(): Promise<void> {
             // rings again on every check (about every 15 s) until someone accepts it.
             if (c.status === 'sent') {
                 const isNew = !seen.has(c.id);
-                ring(c.type, isNew ? 4 : 2);
+                ring(c.type, isNew ? 4 : 2, c.place);
                 if (isNew || Math.floor(age) % 60 < 15) {
                     notify(
                         `${c.table} · ${c.type_label}`,
@@ -193,13 +194,29 @@ onBeforeUnmount(() => clearInterval(timer));
                     ? 'border-sky-400'
                     : ageSeconds(c) > 180
                       ? 'animate-pulse border-red-500'
-                      : 'border-orange-500'
+                      : c.place === 'cabin'
+                        ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/40'
+                        : 'border-orange-500'
             "
         >
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <div class="text-lg font-bold">
                         {{ c.table }} · {{ c.type_label }}
+                    </div>
+                    <div
+                        class="text-xs font-bold uppercase"
+                        :class="
+                            c.place === 'cabin'
+                                ? 'text-violet-700 dark:text-violet-300'
+                                : 'text-orange-700'
+                        "
+                    >
+                        {{
+                            c.place === 'cabin'
+                                ? 'Cabin · bell ring'
+                                : 'Table · beep ring'
+                        }}
                     </div>
                     <div v-if="c.order" class="mt-1 flex flex-col text-sm">
                         <span
