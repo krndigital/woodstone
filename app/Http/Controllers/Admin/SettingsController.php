@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BrandingRequest;
 use App\Http\Requests\Admin\SettingsRequest;
 use App\Models\User;
+use App\Support\Branding;
 use App\Support\BsDate;
 use App\Support\Money;
 use App\Support\Settings;
@@ -83,9 +84,28 @@ class SettingsController extends Controller
         if (is_string($old) && $old !== '') {
             Storage::disk('public')->delete($old);
         }
+        if ($kind === 'logo') {
+            $this->replaceAppIcons(Branding::makeIcons($path), $user);
+        }
         Inertia::flash('toast', ['type' => 'success', 'message' => $kind === 'logo' ? __('Logo saved.') : __('Favicon saved. Refresh the browser tab to see it.')]);
 
         return back();
+    }
+
+    /**
+     * Install / home-screen icons follow the logo; the old ones are removed.
+     *
+     * @param  array<string, string>  $icons
+     */
+    private function replaceAppIcons(array $icons, User $user): void
+    {
+        $old = Settings::get('app_icons');
+        Settings::save(['app_icons' => $icons], $user);
+        foreach (is_array($old) ? $old : [] as $path) {
+            if (is_string($path) && ! in_array($path, $icons, true)) {
+                Storage::disk('public')->delete($path);
+            }
+        }
     }
 
     public function removeBranding(Request $request, string $kind): RedirectResponse
@@ -98,6 +118,9 @@ class SettingsController extends Controller
         Settings::save([$kind.'_path' => null], $user);
         if (is_string($old) && $old !== '') {
             Storage::disk('public')->delete($old);
+        }
+        if ($kind === 'logo') {
+            $this->replaceAppIcons([], $user);
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Removed.')]);
 

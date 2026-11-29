@@ -51,6 +51,7 @@ final class Settings
             'logo_path' => null,
             'favicon_path' => null,
             'role_permissions' => [],
+            'app_icons' => [],
             'fiscal_year_label' => $fy['label'],
             'fiscal_year_starts_on' => $fy['starts_on'],
         ];

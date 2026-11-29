@@ -10,7 +10,10 @@ use App\Models\DiningTable;
 use App\Models\MenuItem;
 use App\Models\ServiceCall;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -89,8 +92,17 @@ class GuestTest extends TestCase
 
     public function test_pwa_manifest_is_served(): void
     {
-        $this->assertFileExists(public_path('manifest.webmanifest'));
         $this->assertFileExists(public_path('sw.js'));
-        $this->assertJson((string) file_get_contents(public_path('manifest.webmanifest')));
+        $this->assertFileExists(public_path('icons/icon-512.png'));
+        $this->get(route('manifest'))->assertOk()->assertJsonPath('icons.0.src', '/icons/icon-192.png')->assertJsonPath('start_url', '/pos');
+
+        // An uploaded logo becomes the install icon.
+        Storage::fake('public');
+        $owner = User::factory()->superAdmin()->create();
+        $png = UploadedFile::fake()->image('logo.png', 300, 120);
+        $this->actingAs($owner)->post(route('admin.settings.branding'), ['kind' => 'logo', 'file' => $png])->assertSessionHasNoErrors();
+        Settings::flush();
+        $this->get(route('manifest'))->assertOk()->assertJsonPath('icons.1.sizes', '512x512');
+        $this->assertStringContainsString('app-icon-512', (string) $this->get(route('manifest'))->json('icons.1.src'));
     }
 }

@@ -15,6 +15,7 @@ use App\Http\Controllers\Floor\ReservationController;
 use App\Http\Controllers\Guest\GuestController;
 use App\Http\Controllers\Guest\ServiceCallController;
 use App\Http\Controllers\Kitchen\KitchenController;
+use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\Menu\MenuCategoryController;
 use App\Http\Controllers\Menu\MenuController;
 use App\Http\Controllers\Menu\MenuItemController;
@@ -39,6 +40,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'))->name('home');
 
 // Public QR page per seat: live menu and call waiter (step 14, FR-5.2, M16).
+// Install manifest with the restaurant's own icon (PWA).
+Route::get('manifest.webmanifest', ManifestController::class)->name('manifest');
+
 Route::middleware('throttle:guest')->group(function () {
     Route::get('t/{token}', [GuestController::class, 'show'])->name('guest.table');
     Route::get('t/{token}/calls/{publicId}', [GuestController::class, 'status'])->name('guest.calls.status');
