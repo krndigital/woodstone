@@ -92,7 +92,7 @@ class DashboardController extends Controller
                     'profit' => $t['net'] - $t['vat'] - $cogs - $expenses,
                 ],
                 'mix' => $mix,
-                'paidHow' => array_values($ways),
+                'paidHow' => $ways,
                 'topItems' => SalesData::topItems($period),
                 'trend' => array_map(fn (string $date, int $paisa): array => ['date' => $date, 'sales' => $paisa], array_keys($trend), array_values($trend)),
                 'running' => OrderData::openOrders(),
