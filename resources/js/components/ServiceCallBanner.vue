@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { BellRing, Check, ShoppingBag, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ServiceCallController from '@/actions/App/Http/Controllers/Guest/ServiceCallController';
@@ -151,6 +151,8 @@ async function handleOrder(
         } else if (data.skipped?.length) {
             error.value = `Sent to kitchen. Not available: ${data.skipped.join(', ')}`;
         }
+        // Show the new items on whatever screen is open (POS grid or the order itself).
+        if (res.ok) router.reload();
     } finally {
         busy.value = null;
         await load();
