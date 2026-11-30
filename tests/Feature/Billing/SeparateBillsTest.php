@@ -143,6 +143,11 @@ class SeparateBillsTest extends TestCase
         $today = now()->toDateString();
         $this->actingAs($owner)->get(route('reports.show', ['daily-sales', 'from' => $today, 'to' => $today]))
             ->assertInertia(fn ($page) => $page->where('data.rows.0.due', 45000)->where('data.rows.0.due_in', 20000));
+        $this->actingAs($owner)->get(route('reports.show', ['due-book', 'from' => $today, 'to' => $today]))
+            ->assertInertia(fn ($page) => $page->where('data.rows.0.customer', 'Gita')->where('data.rows.0.added', 45000)
+                ->where('data.rows.1.received', 20000)->where('data.rows.1.method', 'Cash'));
+        $this->actingAs($cashier)->get(route('pos.index'))->assertInertia(fn ($page) => $page->where('can.dues', true)->where('owing.0.name', 'Gita')->where('owing.0.balance', '250.00'));
+        $this->actingAs(User::factory()->role(Role::Waiter)->create())->get(route('pos.index'))->assertInertia(fn ($page) => $page->where('owing', []));
     }
 
     public function test_rules(): void

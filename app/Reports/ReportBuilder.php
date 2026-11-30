@@ -52,6 +52,7 @@ final class ReportBuilder
             'attendance-monthly' => self::attendanceMonthly($p),
             'bill-payments' => self::billPayments($p),
             'customer-bills' => self::customerBills($p),
+            'due-book' => self::dueBook($p),
             'profit-loss' => self::profitLoss($p),
             'audit' => self::audit($p),
             'payables-ageing' => self::payablesAgeing(),
@@ -452,6 +453,43 @@ final class ReportBuilder
             'columns' => self::cols([['name', 'Staff'], ['position', 'Position'], ['worked', 'Days worked', 'int'], ['present', 'On time', 'int'], ['late', 'Late', 'int'], ['leave', 'Leave', 'int'], ['absent', 'Absent', 'int'], ['hours', 'Total hours'], ['avg_hours', 'Avg hours / day'], ['avg_in', 'Avg check-in']]),
             'rows' => $rows, 'totals' => self::sum($rows, ['worked', 'present', 'late', 'leave', 'absent'], 'name'),
             'notes' => ['Choose This month or Last month for the monthly sheet. Days without a record are not counted as absent; mark them on Staff & salary.'],
+        ];
+    }
+
+    /**
+     * Every due movement in the period: bills put on due, due payments received, dues moved (FR-8.6, FR-15.6).
+     *
+     * @return array{columns: list<array{key: string, label: string, type: string}>, rows: list<array<string, mixed>>, totals: array<string, mixed>|null, notes: list<string>}
+     */
+    private static function dueBook(Period $p): array
+    {
+        $what = ['bill_due' => 'Bill on due', 'payment' => 'Due paid', 'transfer_in' => 'Due moved in', 'transfer_out' => 'Due moved out', 'sales_return' => 'Return', 'opening' => 'Opening due'];
+        $rows = [];
+        foreach (DB::table('ledger_entries')
+            ->join('customers', 'customers.id', '=', 'ledger_entries.customer_id')
+            ->leftJoin('bills', 'bills.id', '=', 'ledger_entries.bill_id')
+            ->leftJoin('users', 'users.id', '=', 'ledger_entries.created_by')
+            ->whereBetween('ledger_entries.created_at', $p->between())
+            ->orderBy('ledger_entries.id')
+            ->get(['ledger_entries.created_at', 'ledger_entries.type', 'ledger_entries.amount', 'ledger_entries.method', 'ledger_entries.reference', 'customers.name as customer', 'bills.number as bill', 'users.name as by']) as $e) {
+            $amount = Money::toPaisa((string) $e->amount);
+            $type = (string) $e->type;
+            $rows[] = [
+                'time' => substr((string) $e->created_at, 0, 16),
+                'customer' => (string) $e->customer,
+                'what' => ($what[$type] ?? $type).($e->bill !== null ? ' #'.$e->bill : ''),
+                'added' => max(0, $amount),
+                'received' => max(0, -$amount),
+                'method' => $e->method !== null ? PaymentMethod::from((string) $e->method)->label() : '',
+                'ref' => (string) $e->reference,
+                'by' => (string) $e->by,
+            ];
+        }
+
+        return [
+            'columns' => self::cols([['time', 'Time'], ['customer', 'Customer'], ['what', 'What'], ['added', 'Put on due', 'money'], ['received', 'Received', 'money'], ['method', 'Paid by'], ['ref', 'Reference'], ['by', 'By']]),
+            'rows' => $rows, 'totals' => self::sum($rows, ['added', 'received'], 'time'),
+            'notes' => ['Take a due payment from POS → Take due payment, from the bill screen (old due), or from Customers & dues.'],
         ];
     }
 

@@ -37,6 +37,7 @@ use App\Support\ItemEvents;
 use App\Support\ManagerApproval;
 use App\Support\Money;
 use App\Support\OrderData;
+use App\Support\Owing;
 use App\Support\Settings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -59,7 +60,9 @@ class PosController extends Controller
             'zones' => FloorData::zones(),
             'tables' => FloorData::tables(),
             'orders' => OrderData::openOrders(),
-            'can' => ['pay' => $user->hasPermission(Permission::TakePayment)],
+            'can' => ['pay' => $user->hasPermission(Permission::TakePayment), 'dues' => $user->hasPermission(Permission::ManageDues)],
+            // Who owes money: take a due payment right from the POS.
+            'owing' => fn (): array => $user->hasPermission(Permission::ManageDues) ? Owing::list() : [],
         ]);
     }
 

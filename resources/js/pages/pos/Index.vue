@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Bike, Plus, RefreshCw, ShoppingBag, Store, Users } from '@lucide/vue';
+import {
+    Bike,
+    HandCoins,
+    Plus,
+    RefreshCw,
+    ShoppingBag,
+    Store,
+    Users,
+} from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import BillController from '@/actions/App/Http/Controllers/Billing/BillController';
 import FloorController from '@/actions/App/Http/Controllers/Floor/FloorController';
 import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
+import TakeDuePayment from '@/components/billing/TakeDuePayment.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,7 +58,13 @@ const props = defineProps<{
     zones: Zone[];
     tables: Table[];
     orders: OpenOrder[];
-    can: { pay: boolean };
+    can: { pay: boolean; dues: boolean };
+    owing: {
+        id: number;
+        name: string;
+        phone: string | null;
+        balance: string;
+    }[];
 }>();
 
 defineOptions({
@@ -178,11 +193,13 @@ function open(): void {
         onSuccess: () => (sheetOpen.value = false),
     });
 }
+const showDue = ref(false);
 </script>
 
 <template>
     <Head title="POS" />
 
+    <TakeDuePayment v-if="showDue" :owing="owing" @close="showDue = false" />
     <div class="flex flex-col gap-4 p-4">
         <div class="flex flex-wrap items-center gap-3">
             <div>
@@ -198,6 +215,17 @@ function open(): void {
                     class="h-11"
                     @click="router.reload({ only: ['tables', 'orders'] })"
                     ><RefreshCw class="size-4" /> Refresh</Button
+                >
+                <Button
+                    v-if="can.dues"
+                    class="h-11 bg-amber-500 text-black hover:bg-amber-400"
+                    @click="showDue = true"
+                    ><HandCoins class="size-4" /> Take due payment
+                    <span
+                        v-if="owing.length"
+                        class="rounded-full bg-black/80 px-2 text-xs text-white"
+                        >{{ owing.length }}</span
+                    ></Button
                 >
                 <Button variant="outline" class="h-11" @click="counterSale"
                     ><Store class="size-4" /> Counter sale</Button

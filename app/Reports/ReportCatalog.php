@@ -21,6 +21,7 @@ final class ReportCatalog
         $sa = Permission::ManageSettings;
 
         return [
+            'due-book' => ['title' => 'Due book (on due and received)', 'description' => 'Every bill put on due and every due payment taken, with time, customer, method and who took it', 'group' => 'Customers', 'permission' => $r],
             'customer-bills' => ['title' => 'Customers: billed, paid and due', 'description' => 'Per customer for the period: bills, amount billed, paid now, put on due, due received, and what they owe today', 'group' => 'Customers', 'permission' => $r],
             'bill-payments' => ['title' => 'Bill payments (cash, QR, mixed)', 'description' => 'Each bill with how much was paid by cash, QR, card, bank and due, and whether it was split', 'group' => 'Sales', 'permission' => $r],
             'daily-sales' => ['title' => 'Daily sales', 'description' => 'Sales per day by payment mode, discount, service charge, VAT and returns', 'group' => 'Sales', 'permission' => $r],

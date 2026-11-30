@@ -26,6 +26,17 @@ function start(): void {
     r.error = '';
 }
 function receive(): void {
+    const off = router.on('flash', (event) => {
+        const id = (event as CustomEvent).detail?.flash?.printReceipt as
+            | number
+            | undefined;
+        if (id)
+            window.open(
+                CustomerController.receipt(id).url,
+                '_blank',
+                'width=380,height=700',
+            );
+    });
     router.post(
         CustomerController.receive(props.customer.id).url,
         { amount: r.amount, method: r.method, qr_checked: r.qr_checked },
@@ -33,7 +44,10 @@ function receive(): void {
             preserveState: true,
             preserveScroll: true,
             onStart: () => (r.busy = true),
-            onFinish: () => (r.busy = false),
+            onFinish: () => {
+                r.busy = false;
+                off();
+            },
             onError: (e) =>
                 (r.error =
                     e.amount ?? e.method ?? e.qr_checked ?? 'Could not save.'),
