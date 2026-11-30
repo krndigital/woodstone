@@ -32,6 +32,9 @@ class SettleSeparateRequest extends FormRequest
             'parts.*.method' => ['required', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Advance, PaymentMethod::Points])],
             'parts.*.reference' => ['nullable', 'string', 'max:60'],
             'parts.*.qr_checked' => ['boolean'],
+            'parts.*.paid' => ['nullable', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
+            'parts.*.tendered' => ['nullable', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
+            'parts.*.due_name' => ['nullable', 'string', 'max:80'],
             'parts.*.items' => ['required', 'array'],
             'parts.*.items.*' => ['integer', 'min:0', 'max:500'],
             'approver_username' => ['nullable', 'string', 'max:60'],
@@ -40,7 +43,7 @@ class SettleSeparateRequest extends FormRequest
     }
 
     /**
-     * @return list<array{payer: string|null, customer_id: int|null, items: array<int, int>, method: string, reference: string|null, qr_checked: bool}>
+     * @return list<array{payer: string|null, customer_id: int|null, items: array<int, int>, method: string, reference: string|null, qr_checked: bool, paid: string|null, tendered: string|null, due_name: string|null}>
      */
     public function parts(): array
     {
@@ -61,6 +64,9 @@ class SettleSeparateRequest extends FormRequest
                 'method' => (string) $p['method'],
                 'reference' => isset($p['reference']) && $p['reference'] !== '' ? (string) $p['reference'] : null,
                 'qr_checked' => (bool) ($p['qr_checked'] ?? false),
+                'paid' => isset($p['paid']) && $p['paid'] !== '' ? (string) $p['paid'] : null,
+                'tendered' => isset($p['tendered']) && $p['tendered'] !== '' ? (string) $p['tendered'] : null,
+                'due_name' => isset($p['due_name']) && trim((string) $p['due_name']) !== '' ? trim((string) $p['due_name']) : null,
             ];
         }
 

@@ -82,6 +82,39 @@ class SeparateBillsTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('order.items.0.guest', 'Ram'));
     }
 
+    public function test_part_paid_now_and_the_rest_goes_on_due_to_a_named_customer(): void
+    {
+        [$order, $momo, $beer] = $this->cabinOrder();
+        $cashier = User::factory()->role(Role::Cashier)->create();
+
+        // Hari's bill is 720: pays 200 cash (gives 500), the rest goes on due to Shyam (new customer).
+        $this->actingAs($cashier)->post(route('billing.settle-separately', $order), ['parts' => [
+            ['payer' => 'Ram', 'method' => 'cash', 'items' => [$momo->id => 2]],
+            ['payer' => 'Hari', 'method' => 'cash', 'paid' => '200', 'tendered' => '500', 'due_name' => 'Shyam', 'items' => [$momo->id => 1, $beer->id => 1]],
+        ]])->assertSessionHasNoErrors();
+
+        $shyam = Customer::query()->where('name', 'Shyam')->firstOrFail();
+        $bill = Bill::query()->orderByDesc('id')->firstOrFail();
+        $this->assertSame('520.00', $bill->due_amount);
+        $this->assertSame($shyam->id, $bill->customer_id);
+        $cash = $bill->payments()->where('method', 'cash')->firstOrFail();
+        $this->assertSame('200.00', $cash->amount);
+        $this->assertSame('500.00', $cash->tendered);
+        $this->assertSame(52000, $shyam->balancePaisa());
+
+        $this->actingAs(User::factory()->superAdmin()->create())->get(route('reports.show', ['customer-bills', 'from' => now()->toDateString(), 'to' => now()->toDateString()]))
+            ->assertOk()->assertInertia(fn ($page) => $page->where('data.rows.0.name', 'Shyam'));
+    }
+
+    public function test_cash_given_less_than_the_amount_is_refused(): void
+    {
+        [$order, $momo, $beer] = $this->cabinOrder();
+        $this->actingAs(User::factory()->role(Role::Cashier)->create())->post(route('billing.settle-separately', $order), ['parts' => [
+            ['payer' => 'Ram', 'method' => 'cash', 'tendered' => '100', 'items' => [$momo->id => 3, $beer->id => 1]],
+        ]])->assertSessionHasErrors();
+        $this->assertSame(0, Bill::query()->count());
+    }
+
     public function test_rules(): void
     {
         [$order, $momo] = $this->cabinOrder();

@@ -14,6 +14,7 @@ use App\Models\OrderItem;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\BillCalculator;
+use App\Support\CustomerByName;
 use App\Support\Money;
 use App\Support\NumberSequence;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,7 @@ final class SettleSeparately
     public function __construct(private readonly SettleOrder $settle) {}
 
     /**
-     * @param  list<array{payer: string|null, customer_id: int|null, items: array<int, int>, method: string, reference: string|null, qr_checked: bool}>  $parts
+     * @param  list<array{payer: string|null, customer_id: int|null, items: array<int, int>, method: string, reference: string|null, qr_checked: bool, paid: string|null, tendered: string|null, due_name: string|null}>  $parts
      * @param  array{username: string|null, secret: string|null}  $approval
      * @return list<Bill>
      */
@@ -99,14 +100,36 @@ final class SettleSeparately
                 $o = $orders[$i]->fresh() ?? $orders[$i];
                 $total = BillCalculator::forOrder($o, null, '0')['total'];
                 $method = PaymentMethod::from($part['method']);
-                $bills[] = $this->settle->handle($o, $cashier, ['type' => null, 'value' => '0', 'reason' => null], [[
-                    'payer' => $part['payer'],
-                    'method' => $method->value,
-                    'amount' => Money::fromPaisa($total),
-                    'customer_id' => $method === PaymentMethod::Due ? $part['customer_id'] : null,
-                    'reference' => $part['reference'],
-                    'qr_checked' => $part['qr_checked'],
-                ]], $approval, $part['customer_id']);
+                // The person's name becomes their customer when anything goes on due.
+                $paid = $method === PaymentMethod::Due ? 0 : ($part['paid'] === null ? $total : min($total, Money::toPaisa($part['paid'])));
+                $rest = $total - $paid;
+                $customerId = $part['customer_id'];
+                $dueCustomerId = null;
+                if ($rest > 0) {
+                    $dueName = $part['due_name'] ?? $part['payer'];
+                    $dueCustomerId = ($part['due_name'] === null || $part['due_name'] === $part['payer']) && $customerId !== null
+                        ? $customerId
+                        : CustomerByName::resolve(null, $dueName, $cashier);
+                    if ($dueCustomerId === null) {
+                        throw ValidationException::withMessages(["parts.$i.due_name" => __('Write who owes the rest for bill :n.', ['n' => $i + 1])]);
+                    }
+                    $customerId ??= $dueCustomerId;
+                }
+                $payments = [];
+                if ($paid > 0) {
+                    $payments[] = [
+                        'payer' => $part['payer'], 'method' => $method->value, 'amount' => Money::fromPaisa($paid),
+                        'customer_id' => null, 'reference' => $part['reference'], 'qr_checked' => $part['qr_checked'],
+                        'tendered' => $method === PaymentMethod::Cash ? $part['tendered'] : null,
+                    ];
+                }
+                if ($rest > 0) {
+                    $payments[] = [
+                        'payer' => $part['payer'], 'method' => PaymentMethod::Due->value, 'amount' => Money::fromPaisa($rest),
+                        'customer_id' => $dueCustomerId, 'reference' => null, 'qr_checked' => false,
+                    ];
+                }
+                $bills[] = $this->settle->handle($o, $cashier, ['type' => null, 'value' => '0', 'reason' => null], $payments, $approval, $customerId);
             }
 
             return $bills;

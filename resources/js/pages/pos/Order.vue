@@ -83,6 +83,7 @@ const props = defineProps<{
     freeTables: Brief[];
     otherOrders: Brief[];
     can: { pay: boolean; approve: boolean };
+    customerNames: string[];
 }>();
 
 defineOptions({
@@ -378,6 +379,7 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                         class="h-9 w-36"
                         placeholder="Name, e.g. Ram"
                         maxlength="40"
+                        list="pos-customer-names"
                         @keydown.enter.prevent="addGuest"
                     />
                     <Button type="button" size="sm" @click="addGuest"
@@ -396,6 +398,9 @@ const STATUS_STYLE: Record<Line['status'], string> = {
             <InputError
                 :message="addForm.errors.menu_item_id || orderError(addForm)"
             />
+            <datalist id="pos-customer-names">
+                <option v-for="n in customerNames" :key="n" :value="n" />
+            </datalist>
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                 <button
                     v-for="item in visibleItems"

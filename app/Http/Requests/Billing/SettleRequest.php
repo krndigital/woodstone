@@ -38,6 +38,8 @@ class SettleRequest extends FormRequest
             'payments.*.customer_id' => ['nullable', 'integer', 'exists:customers,id'],
             'payments.*.reference' => ['nullable', 'string', 'max:60'],
             'payments.*.qr_checked' => ['boolean'],
+            'payments.*.tendered' => ['nullable', 'regex:'.self::MONEY],
+            'payments.*.customer_name' => ['nullable', 'string', 'max:80'],
             'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
             'approver_username' => ['nullable', 'string', 'max:60'],
             'approver_secret' => ['nullable', 'string', 'max:100'],
@@ -45,7 +47,7 @@ class SettleRequest extends FormRequest
     }
 
     /**
-     * @return list<array{payer: string|null, method: string, amount: string, customer_id: int|null, reference: string|null, qr_checked: bool}>
+     * @return list<array{payer: string|null, method: string, amount: string, customer_id: int|null, reference: string|null, qr_checked: bool, tendered?: string|null, customer_name?: string|null}>
      */
     public function payments(): array
     {
@@ -59,6 +61,8 @@ class SettleRequest extends FormRequest
                 'customer_id' => isset($p['customer_id']) ? (int) $p['customer_id'] : null,
                 'reference' => isset($p['reference']) && trim((string) $p['reference']) !== '' ? trim((string) $p['reference']) : null,
                 'qr_checked' => filter_var($p['qr_checked'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'tendered' => isset($p['tendered']) && $p['tendered'] !== '' ? (string) $p['tendered'] : null,
+                'customer_name' => isset($p['customer_name']) && trim((string) $p['customer_name']) !== '' ? trim((string) $p['customer_name']) : null,
             ];
         }
 

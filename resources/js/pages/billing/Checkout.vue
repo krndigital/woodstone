@@ -51,6 +51,9 @@ type Person = {
     customer_id: number | null;
     reference: string;
     qr_checked: boolean;
+    tendered: string; // cash handed over (change is worked out)
+    paid: string; // separate bills: paid now; empty = all
+    due_name: string; // separate bills: who owes the rest
 };
 
 const props = defineProps<{
@@ -225,6 +228,9 @@ const newPerson = (i: number): Person => ({
     customer_id: null,
     reference: '',
     qr_checked: false,
+    tendered: '',
+    paid: '',
+    due_name: '',
 });
 /** item split: per line, how many units each person takes */
 const itemShare = reactive<Record<number, number[]>>({});
@@ -375,6 +381,7 @@ setPeople(1);
     chooseMode('bills');
     setPeople(Math.min(10, names.length + (shared ? 1 : 0)));
     names.slice(0, 10).forEach((n, i) => (people.value[i].payer = n));
+    people.value.forEach(linkByName);
     if (shared && people.value[names.length])
         people.value[names.length].payer = 'Shared';
     lines.value.forEach((l) => {
@@ -393,12 +400,6 @@ const paidSum = computed(() =>
     people.value.reduce((a, p) => a + toPaisa(p.amount), 0),
 );
 const difference = computed(() => totals.value.total - paidSum.value);
-
-/* cash change helper (single payment) */
-const tendered = ref('');
-const change = computed(() =>
-    Math.max(0, toPaisa(tendered.value) - totals.value.total),
-);
 
 function customerName(id: number | null): string {
     return props.customers.find((c) => c.id === id)?.name ?? '';
@@ -440,6 +441,8 @@ const form = useForm({
         customer_id: number | null;
         reference: string | null;
         qr_checked: boolean;
+        tendered: string | null;
+        customer_name: string | null;
     }[],
     customer_id: null as number | null,
     approver_username: '',
@@ -454,6 +457,47 @@ function errorFor(key: string): string | undefined {
         (key === 'order' ? (sep.order ?? sep.parts) : undefined)
     );
 }
+/* cash given → change; separate bills: paid now → rest on due */
+function payingNow(p: Person): number {
+    const amount = toPaisa(p.amount);
+    if (mode.value === 'bills' && p.paid !== '')
+        return Math.min(amount, toPaisa(p.paid));
+    return amount;
+}
+function changeFor(p: Person): number | null {
+    if (p.method !== 'cash' || p.tendered === '') return null;
+    return toPaisa(p.tendered) - payingNow(p);
+}
+function restFor(p: Person): number {
+    if (mode.value !== 'bills' || p.method === 'due') return 0;
+    return Math.max(0, toPaisa(p.amount) - payingNow(p));
+}
+/* a typed name that matches a customer links them (suggestions come from the customer list) */
+function linkByName(p: Person): void {
+    const c = props.customers.find(
+        (x) => x.name.toLowerCase() === p.payer.trim().toLowerCase(),
+    );
+    if (c) p.customer_id = c.id;
+}
+// Split by amount: change any share and the last person's share takes the rest.
+watch(
+    () =>
+        mode.value === 'amount'
+            ? people.value
+                  .slice(0, -1)
+                  .map((p) => p.amount)
+                  .join('|')
+            : null,
+    () => {
+        if (mode.value !== 'amount' || people.value.length < 2) return;
+        const others = people.value
+            .slice(0, -1)
+            .reduce((n, p) => n + toPaisa(p.amount), 0);
+        people.value[people.value.length - 1].amount = paisaToInput(
+            Math.max(0, totals.value.total - others),
+        );
+    },
+);
 const allGiven = computed(() => lines.value.every((l) => unitsLeft(l) === 0));
 const sepForm = useForm({
     parts: [] as {
@@ -463,6 +507,9 @@ const sepForm = useForm({
         reference: string | null;
         qr_checked: boolean;
         items: Record<number, number>;
+        paid: string | null;
+        tendered: string | null;
+        due_name: string | null;
     }[],
     approver_username: '',
     approver_secret: '',
@@ -474,6 +521,9 @@ function paySeparately(): void {
         method: p.method,
         reference: p.reference || null,
         qr_checked: p.method === 'qr' ? p.qr_checked : false,
+        paid: p.method !== 'due' && p.paid !== '' ? p.paid : null,
+        tendered: p.method === 'cash' && p.tendered ? p.tendered : null,
+        due_name: p.due_name.trim() || null,
         items: Object.fromEntries(
             lines.value.map((l) => [l.id, itemShare[l.id]?.[i] ?? 0]),
         ),
@@ -506,6 +556,13 @@ function pay(): void {
                       customer_id: p.method === 'due' ? p.customer_id : null,
                       reference: p.reference || null,
                       qr_checked: p.method === 'qr' ? p.qr_checked : false,
+                      tendered:
+                          p.method === 'cash' && p.tendered ? p.tendered : null,
+                      // due without a picked customer: the typed name becomes the customer
+                      customer_name:
+                          p.method === 'due' && p.customer_id === null
+                              ? p.payer || null
+                              : null,
                   }));
     form.submit(BillController.settle(props.order.id), {
         preserveScroll: true,
@@ -517,6 +574,11 @@ function pay(): void {
 <template>
     <Head :title="`Bill · ${order.label}`" />
 
+    <datalist id="customer-names">
+        <option v-for="c in customers" :key="c.id" :value="c.name">
+            {{ c.phone ?? '' }}
+        </option>
+    </datalist>
     <div class="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_420px]">
         <section class="flex min-w-0 flex-col gap-4">
             <div class="flex items-center gap-2">
@@ -782,6 +844,8 @@ function pay(): void {
                             "
                             v-model="p.payer"
                             class="h-9 w-32 font-semibold"
+                            list="customer-names"
+                            @change="linkByName(p)"
                         />
                         <span
                             v-else-if="mode === 'mixed'"
@@ -822,30 +886,84 @@ function pay(): void {
                             {{ m.label }}
                         </button>
                     </div>
+                    <div
+                        v-if="mode === 'bills' && p.method !== 'due'"
+                        class="flex flex-wrap items-center gap-2 text-sm"
+                    >
+                        <span class="text-muted-foreground">Paying now Rs</span>
+                        <Input
+                            v-model="p.paid"
+                            class="h-9 w-28 text-right tabular-nums"
+                            inputmode="decimal"
+                            :placeholder="p.amount"
+                        />
+                        <span class="text-xs text-muted-foreground"
+                            >empty = all</span
+                        >
+                    </div>
+                    <div
+                        v-if="restFor(p) > 0"
+                        class="flex flex-col gap-1 rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm dark:bg-amber-950/40"
+                    >
+                        <span class="font-semibold"
+                            >Rest {{ rs(restFor(p)) }} goes on due to:</span
+                        >
+                        <Input
+                            v-model="p.due_name"
+                            class="h-9"
+                            list="customer-names"
+                            :placeholder="p.payer || 'Customer name'"
+                        />
+                        <span class="text-xs text-muted-foreground"
+                            >Empty = {{ p.payer || 'this person' }}. A new name
+                            is saved as a customer.</span
+                        >
+                    </div>
+                    <div
+                        v-if="p.method === 'cash'"
+                        class="flex flex-wrap items-center gap-2 text-sm"
+                    >
+                        <span class="text-muted-foreground">Cash given Rs</span>
+                        <Input
+                            v-model="p.tendered"
+                            class="h-9 w-28 text-right tabular-nums"
+                            inputmode="decimal"
+                            placeholder="optional"
+                        />
+                        <span
+                            v-if="changeFor(p) !== null"
+                            class="rounded-md px-2 py-1 font-bold"
+                            :class="
+                                (changeFor(p) ?? 0) < 0
+                                    ? 'bg-red-100 text-red-700'
+                                    : 'bg-green-100 text-green-800'
+                            "
+                            >{{
+                                (changeFor(p) ?? 0) < 0
+                                    ? `Short ${rs(-(changeFor(p) ?? 0))}`
+                                    : `Return ${rs(changeFor(p) ?? 0)}`
+                            }}</span
+                        >
+                    </div>
+                    <p
+                        v-if="
+                            p.method === 'due' &&
+                            p.customer_id === null &&
+                            p.payer.trim() !== ''
+                        "
+                        class="text-xs text-muted-foreground"
+                    >
+                        No customer picked: “{{ p.payer }}” will be saved as a
+                        customer with this due.
+                    </p>
                     <InputError
                         :message="
                             errorFor(`payments.${i}.method`) ||
-                            errorFor(`payments.${i}.amount`)
+                            errorFor(`payments.${i}.amount`) ||
+                            errorFor(`payments.${i}.tendered`) ||
+                            errorFor(`parts.${i}.due_name`)
                         "
                     />
-
-                    <template v-if="p.method === 'cash' && mode === 'single'">
-                        <div class="flex items-center gap-2">
-                            <Label class="w-24">Cash given</Label>
-                            <Input
-                                v-model="tendered"
-                                class="h-10"
-                                inputmode="decimal"
-                                placeholder="0"
-                            />
-                        </div>
-                        <p
-                            v-if="change > 0"
-                            class="text-lg font-bold text-green-700 dark:text-green-400"
-                        >
-                            Return {{ rs(change) }}
-                        </p>
-                    </template>
 
                     <template v-if="p.method === 'qr'">
                         <label

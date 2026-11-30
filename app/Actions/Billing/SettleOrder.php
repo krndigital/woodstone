@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\BillCalculator;
 use App\Support\CashBook;
+use App\Support\CustomerByName;
 use App\Support\Loyalty;
 use App\Support\ManagerApproval;
 use App\Support\Money;
@@ -40,7 +41,7 @@ final class SettleOrder
 
     /**
      * @param  array{type: string|null, value: string, reason: string|null}  $discount
-     * @param  list<array{payer: string|null, method: string, amount: string, customer_id: int|null, reference: string|null, qr_checked: bool}>  $payments
+     * @param  list<array{payer: string|null, method: string, amount: string, customer_id: int|null, reference: string|null, qr_checked: bool, tendered?: string|null, customer_name?: string|null}>  $payments
      * @param  array{username: string|null, secret: string|null}  $approval
      * @param  int|null  $customerId  guest the bill belongs to (visit history, loyalty points, FR-10.5/10.6)
      */
@@ -84,6 +85,14 @@ final class SettleOrder
                 $method = PaymentMethod::from($p['method']);
                 $amount = Money::toPaisa($p['amount']);
                 $sum += $amount;
+                if ($method === PaymentMethod::Due && $p['customer_id'] === null && ($p['customer_name'] ?? null) !== null && $cashier->hasPermission(Permission::ManageDues)) {
+                    // A name typed for the due becomes (or finds) a customer.
+                    $p['customer_id'] = CustomerByName::resolve(null, $p['customer_name'], $cashier);
+                    $payments[$i] = $p;
+                }
+                if ($method === PaymentMethod::Cash && ($p['tendered'] ?? null) !== null && Money::toPaisa((string) $p['tendered']) < $amount) {
+                    throw ValidationException::withMessages(["payments.$i.tendered" => __('Cash given is less than the amount.')]);
+                }
 
                 if (! $method->isEnabled()) {
                     throw ValidationException::withMessages(["payments.$i.method" => __(':method payments are turned off in settings.', ['method' => $method->label()])]);
@@ -192,6 +201,7 @@ final class SettleOrder
                     'customer_id' => $method === PaymentMethod::Due ? $p['customer_id'] : null,
                     'reference' => $p['reference'],
                     'qr_checked' => $method === PaymentMethod::Qr && $p['qr_checked'],
+                    'tendered' => $method === PaymentMethod::Cash && ($p['tendered'] ?? null) !== null ? Money::fromPaisa(Money::toPaisa((string) $p['tendered'])) : null,
                     'received_by' => $cashier->id,
                     'created_at' => now(),
                 ])->save();

@@ -18,6 +18,7 @@ use LogicException;
  * @property string|null $payer
  * @property PaymentMethod $method
  * @property string $amount
+ * @property string|null $tendered
  * @property int|null $customer_id
  * @property string|null $reference
  * @property bool $qr_checked
@@ -37,7 +38,7 @@ class BillPayment extends Model
 
     protected function casts(): array
     {
-        return ['method' => PaymentMethod::class, 'amount' => 'decimal:2', 'qr_checked' => 'boolean', 'created_at' => 'datetime'];
+        return ['method' => PaymentMethod::class, 'amount' => 'decimal:2', 'tendered' => 'decimal:2', 'qr_checked' => 'boolean', 'created_at' => 'datetime'];
     }
 
     /**

@@ -51,6 +51,7 @@ final class ReportBuilder
             'attendance-daily' => self::attendanceDaily($p),
             'attendance-monthly' => self::attendanceMonthly($p),
             'bill-payments' => self::billPayments($p),
+            'customer-bills' => self::customerBills($p),
             'profit-loss' => self::profitLoss($p),
             'audit' => self::audit($p),
             'payables-ageing' => self::payablesAgeing(),
@@ -449,6 +450,42 @@ final class ReportBuilder
     }
 
     /**
+     * Per customer: what they were billed, paid now, put on due and paid back, and what they owe now (FR-8.6).
+     *
+     * @return array{columns: list<array{key: string, label: string, type: string}>, rows: list<array<string, mixed>>, totals: array<string, mixed>|null, notes: list<string>}
+     */
+    private static function customerBills(Period $p): array
+    {
+        $rows = [];
+        $billed = DB::table('bills')->whereNotNull('customer_id')->whereBetween('created_at', $p->between())
+            ->groupBy('customer_id')->selectRaw('customer_id, COUNT(*) as n, SUM(total) as total')->get()->keyBy('customer_id');
+        $onDue = DB::table('bill_payments')->join('bills', 'bills.id', '=', 'bill_payments.bill_id')->where('bill_payments.method', 'due')
+            ->whereBetween('bills.created_at', $p->between())->groupBy('bill_payments.customer_id')
+            ->selectRaw('bill_payments.customer_id as customer_id, SUM(bill_payments.amount) as amount')->pluck('amount', 'customer_id');
+        $received = DB::table('ledger_entries')->where('type', 'payment')->whereBetween('created_at', $p->between())
+            ->groupBy('customer_id')->selectRaw('customer_id, SUM(amount) as amount')->pluck('amount', 'customer_id');
+        $ids = array_unique(array_merge($billed->keys()->all(), $onDue->keys()->all(), $received->keys()->all()));
+        foreach (Customer::query()->whereIn('id', $ids)->orderBy('name')->get() as $c) {
+            $b = $billed->get($c->id);
+            $total = $b !== null ? Money::fromDbSum($b->total) : 0;
+            $due = Money::fromDbSum($onDue->get($c->id));
+            $rows[] = [
+                'name' => $c->name, 'phone' => (string) $c->phone,
+                'bills' => $b !== null ? (int) $b->n : 0,
+                'billed' => $total, 'paid' => max(0, $total - $due), 'due' => $due,
+                'received' => abs(Money::fromDbSum($received->get($c->id))),
+                'balance' => $c->balancePaisa(),
+            ];
+        }
+
+        return [
+            'columns' => self::cols([['name', 'Customer'], ['phone', 'Phone'], ['bills', 'Bills', 'int'], ['billed', 'Billed', 'money'], ['paid', 'Paid at the time', 'money'], ['due', 'Put on due', 'money'], ['received', 'Due received', 'money'], ['balance', 'Owes today', 'money']]),
+            'rows' => $rows, 'totals' => self::sum($rows, ['bills', 'billed', 'paid', 'due', 'received', 'balance'], 'name'),
+            'notes' => ['Names typed on separate bills become customers when part of a bill goes on due. Open a customer for every bill and payment.'],
+        ];
+    }
+
+    /**
      * Each bill with how it was paid, so mixed cash + QR bills are easy to check (FR-4.6).
      *
      * @return array{columns: list<array{key: string, label: string, type: string}>, rows: list<array<string, mixed>>, totals: array<string, mixed>|null, notes: list<string>}
@@ -458,9 +495,13 @@ final class ReportBuilder
         $methods = ['cash', 'qr', 'card', 'bank', 'due', 'points', 'advance'];
         $bills = [];
         foreach (DB::table('bill_payments')->join('bills', 'bills.id', '=', 'bill_payments.bill_id')->whereBetween('bills.created_at', $p->between())
-            ->orderByDesc('bills.id')->get(['bills.id', 'bills.number', 'bills.created_at', 'bills.total', 'bill_payments.method', 'bill_payments.amount', 'bill_payments.reference']) as $r) {
+            ->orderByDesc('bills.id')->get(['bills.id', 'bills.number', 'bills.created_at', 'bills.total', 'bill_payments.method', 'bill_payments.amount', 'bill_payments.reference', 'bill_payments.tendered', 'bill_payments.payer']) as $r) {
             $id = (int) $r->id;
-            $bills[$id] ??= ['bill' => (string) $r->number, 'time' => substr((string) $r->created_at, 0, 16), 'total' => Money::toPaisa((string) $r->total), 'refs' => []] + array_fill_keys($methods, 0);
+            $bills[$id] ??= ['bill' => (string) $r->number, 'time' => substr((string) $r->created_at, 0, 16), 'total' => Money::toPaisa((string) $r->total), 'refs' => [], 'given' => 0, 'change' => 0, 'payer' => (string) ($r->payer ?? '')] + array_fill_keys($methods, 0);
+            if ($r->tendered !== null) {
+                $bills[$id]['given'] += Money::toPaisa((string) $r->tendered);
+                $bills[$id]['change'] += Money::toPaisa((string) $r->tendered) - Money::toPaisa((string) $r->amount);
+            }
             $m = (string) $r->method;
             if (in_array($m, $methods, true)) {
                 $bills[$id][$m] += Money::toPaisa((string) $r->amount);
@@ -478,8 +519,8 @@ final class ReportBuilder
         }
 
         return [
-            'columns' => self::cols([['bill', 'Bill'], ['time', 'Time'], ['how', 'Paid by'], ['cash', 'Cash', 'money'], ['qr', 'QR', 'money'], ['card', 'Card', 'money'], ['bank', 'Bank', 'money'], ['due', 'On due', 'money'], ['points', 'Points', 'money'], ['advance', 'Advance', 'money'], ['total', 'Bill total', 'money'], ['refs', 'QR / card ref']]),
-            'rows' => $rows, 'totals' => self::sum($rows, array_merge($methods, ['total']), 'bill'),
+            'columns' => self::cols([['bill', 'Bill'], ['time', 'Time'], ['payer', 'Name'], ['how', 'Paid by'], ['given', 'Cash given', 'money'], ['change', 'Change', 'money'], ['cash', 'Cash', 'money'], ['qr', 'QR', 'money'], ['card', 'Card', 'money'], ['bank', 'Bank', 'money'], ['due', 'On due', 'money'], ['points', 'Points', 'money'], ['advance', 'Advance', 'money'], ['total', 'Bill total', 'money'], ['refs', 'QR / card ref']]),
+            'rows' => $rows, 'totals' => self::sum($rows, array_merge($methods, ['total', 'given', 'change']), 'bill'),
             'notes' => ['A bill paid partly in cash and partly by QR shows "Cash + QR". Cash and QR totals here should match the cash book for the same days.'],
         ];
     }

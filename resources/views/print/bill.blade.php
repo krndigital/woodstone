@@ -55,6 +55,9 @@
         <table>
             @foreach ($paidNow as $p)
                 <tr><td>{{ $p->payer ? $p->payer.' · ' : '' }}{{ $p->method->label() }}{{ $p->reference ? ' #'.$p->reference : '' }}</td><td class="r">{{ $rs($p->amount) }}</td></tr>
+                @if ($p->tendered !== null)
+                    <tr class="muted"><td>&nbsp;&nbsp;Cash given · change</td><td class="r">{{ $rs($p->tendered) }} · {{ $rs(\App\Support\Money::fromPaisa(\App\Support\Money::toPaisa($p->tendered) - \App\Support\Money::toPaisa($p->amount))) }}</td></tr>
+                @endif
             @endforeach
         </table>
     @endif

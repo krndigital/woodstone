@@ -25,6 +25,7 @@ use App\Http\Requests\Pos\SetGuestRequest;
 use App\Http\Requests\Pos\SimplePosRequest;
 use App\Http\Requests\Pos\UpdateItemRequest;
 use App\Http\Requests\Pos\VoidItemRequest;
+use App\Models\Customer;
 use App\Models\Kot;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -83,6 +84,8 @@ class PosController extends Controller
                 'approve' => $user->hasPermission(Permission::ApproveOverride),
             ],
             'restaurant' => Settings::string('restaurant_name'),
+            // Names to suggest for "Who's ordering" (customers you already know).
+            'customerNames' => Customer::query()->where('is_active', true)->orderBy('name')->limit(500)->pluck('name')->all(),
         ]);
     }
 
