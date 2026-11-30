@@ -17,6 +17,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import BillController from '@/actions/App/Http/Controllers/Billing/BillController';
 import CustomerController from '@/actions/App/Http/Controllers/Dues/CustomerController';
 import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
+import OldDue from '@/components/billing/OldDue.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -460,16 +461,30 @@ function errorFor(key: string): string | undefined {
 /* cash given → change; separate bills: paid now → rest on due */
 function payingNow(p: Person): number {
     const amount = toPaisa(p.amount);
-    if (mode.value === 'bills' && p.paid !== '')
-        return Math.min(amount, toPaisa(p.paid));
+    if (partOk.value && p.paid !== '') return Math.min(amount, toPaisa(p.paid));
     return amount;
+}
+/* "Paying now" (rest on due) works for one payer and for separate bills */
+const partOk = computed(
+    () => props.can.due && (mode.value === 'bills' || mode.value === 'single'),
+);
+/* "Person 1", "Shared"… are not real names: a due needs the customer's name */
+function realName(n: string): boolean {
+    const t = n.trim();
+    return t !== '' && !/^(person|guest|shared)\s*\d*$/i.test(t);
+}
+function dueNameFor(p: Person): string {
+    return p.due_name.trim() || p.payer.trim();
+}
+function customerById(id: number | null): Customer | undefined {
+    return id === null ? undefined : props.customers.find((c) => c.id === id);
 }
 function changeFor(p: Person): number | null {
     if (p.method !== 'cash' || p.tendered === '') return null;
     return toPaisa(p.tendered) - payingNow(p);
 }
 function restFor(p: Person): number {
-    if (mode.value !== 'bills' || p.method === 'due') return 0;
+    if (!partOk.value || p.method === 'due') return 0;
     return Math.max(0, toPaisa(p.amount) - payingNow(p));
 }
 /* a typed name that matches a customer links them (suggestions come from the customer list) */
@@ -544,26 +559,60 @@ function pay(): void {
     form.discount_value = totals.value.discount > 0 ? discountValue.value : '';
     form.discount_reason = discountReason.value;
     form.customer_id = billCustomer.value?.id ?? null;
-    form.payments =
-        totals.value.total === 0
-            ? []
-            : people.value
-                  .filter((p) => toPaisa(p.amount) > 0)
-                  .map((p) => ({
-                      payer: p.payer || null,
-                      method: p.method,
-                      amount: p.amount,
-                      customer_id: p.method === 'due' ? p.customer_id : null,
-                      reference: p.reference || null,
-                      qr_checked: p.method === 'qr' ? p.qr_checked : false,
-                      tendered:
-                          p.method === 'cash' && p.tendered ? p.tendered : null,
-                      // due without a picked customer: the typed name becomes the customer
-                      customer_name:
-                          p.method === 'due' && p.customer_id === null
-                              ? p.payer || null
-                              : null,
-                  }));
+    const one = people.value[0];
+    if (mode.value === 'single' && one && restFor(one) > 0) {
+        const linked =
+            one.due_name.trim() === '' ||
+            one.due_name.trim() === one.payer.trim()
+                ? (one.customer_id ?? billCustomer.value?.id ?? null)
+                : null;
+        form.payments = [
+            {
+                payer: one.payer || null,
+                method: one.method,
+                amount: paisaToInput(payingNow(one)),
+                customer_id: null,
+                reference: one.reference || null,
+                qr_checked: one.method === 'qr' ? one.qr_checked : false,
+                tendered:
+                    one.method === 'cash' && one.tendered ? one.tendered : null,
+                customer_name: null,
+            },
+            {
+                payer: one.payer || null,
+                method: 'due',
+                amount: paisaToInput(restFor(one)),
+                customer_id: linked,
+                reference: null,
+                qr_checked: false,
+                tendered: null,
+                customer_name: linked === null ? dueNameFor(one) || null : null,
+            },
+        ];
+    } else
+        form.payments =
+            totals.value.total === 0
+                ? []
+                : people.value
+                      .filter((p) => toPaisa(p.amount) > 0)
+                      .map((p) => ({
+                          payer: p.payer || null,
+                          method: p.method,
+                          amount: p.amount,
+                          customer_id:
+                              p.method === 'due' ? p.customer_id : null,
+                          reference: p.reference || null,
+                          qr_checked: p.method === 'qr' ? p.qr_checked : false,
+                          tendered:
+                              p.method === 'cash' && p.tendered
+                                  ? p.tendered
+                                  : null,
+                          // due without a picked customer: the typed name becomes the customer
+                          customer_name:
+                              p.method === 'due' && p.customer_id === null
+                                  ? p.payer || null
+                                  : null,
+                      }));
     form.submit(BillController.settle(props.order.id), {
         preserveScroll: true,
         onFinish: () => (form.approver_secret = ''),
@@ -620,6 +669,13 @@ function pay(): void {
                         Remove
                     </button>
                 </div>
+                <OldDue
+                    v-if="
+                        billCustomer &&
+                        !people.some((x) => x.customer_id === billCustomer?.id)
+                    "
+                    :customer="customerById(billCustomer.id) ?? billCustomer"
+                />
                 <template v-else>
                     <Input
                         v-model="billCustomerQuery"
@@ -887,7 +943,7 @@ function pay(): void {
                         </button>
                     </div>
                     <div
-                        v-if="mode === 'bills' && p.method !== 'due'"
+                        v-if="partOk && p.method !== 'due'"
                         class="flex flex-wrap items-center gap-2 text-sm"
                     >
                         <span class="text-muted-foreground">Paying now Rs</span>
@@ -914,9 +970,16 @@ function pay(): void {
                             list="customer-names"
                             :placeholder="p.payer || 'Customer name'"
                         />
-                        <span class="text-xs text-muted-foreground"
-                            >Empty = {{ p.payer || 'this person' }}. A new name
-                            is saved as a customer.</span
+                        <span
+                            v-if="!realName(dueNameFor(p))"
+                            class="text-xs font-semibold text-red-600"
+                            >Type the customer's real name (not “{{
+                                dueNameFor(p) || 'empty'
+                            }}”).</span
+                        >
+                        <span v-else class="text-xs text-muted-foreground"
+                            >Empty = {{ p.payer }}. A new name is saved as a
+                            customer.</span
                         >
                     </div>
                     <div
@@ -945,11 +1008,26 @@ function pay(): void {
                             }}</span
                         >
                     </div>
+                    <OldDue
+                        v-if="customerById(p.customer_id)"
+                        :customer="customerById(p.customer_id)!"
+                    />
                     <p
                         v-if="
                             p.method === 'due' &&
                             p.customer_id === null &&
-                            p.payer.trim() !== ''
+                            !realName(p.payer)
+                        "
+                        class="text-xs font-semibold text-red-600"
+                    >
+                        Pick the customer below, or type their real name in
+                        place of “{{ p.payer || 'empty' }}”.
+                    </p>
+                    <p
+                        v-if="
+                            p.method === 'due' &&
+                            p.customer_id === null &&
+                            realName(p.payer)
                         "
                         class="text-xs text-muted-foreground"
                     >

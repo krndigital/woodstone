@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted } from 'vue';
 import BillController from '@/actions/App/Http/Controllers/Billing/BillController';
+import CustomerController from '@/actions/App/Http/Controllers/Dues/CustomerController';
 import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
 import { usePermissions } from '@/composables/usePermissions';
 import { minutesSince, rs } from '@/lib/money';
@@ -38,6 +39,13 @@ type Owner = {
         cash: number;
         expenses: number;
         profit: number;
+    };
+    dues: {
+        owed: number;
+        customers: number;
+        added: number;
+        received: number;
+        top: { id: number; name: string; balance: number }[];
     };
     mix: Record<string, number>;
     paidHow: { label: string; bills: number; amount: number; mixed: boolean }[];
@@ -264,6 +272,73 @@ const quick = computed(() =>
                     </div>
                 </div>
             </div>
+
+            <section
+                class="flex flex-col gap-3 rounded-xl border border-amber-400 bg-amber-50/60 p-4 dark:bg-amber-950/30"
+            >
+                <div
+                    class="flex flex-wrap items-baseline justify-between gap-2"
+                >
+                    <h2 class="font-bold">Dues (customers who owe)</h2>
+                    <Link
+                        :href="CustomerController.index().url"
+                        class="text-sm underline"
+                        >All customers</Link
+                    >
+                </div>
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                    <div>
+                        <div class="text-xs text-muted-foreground">
+                            Owed to us now
+                        </div>
+                        <div class="text-2xl font-bold tabular-nums">
+                            {{ rs(owner.dues.owed) }}
+                        </div>
+                        <div class="text-xs text-muted-foreground">
+                            {{ owner.dues.customers }} customers
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-muted-foreground">
+                            Put on due
+                            {{
+                                owner.range === 'month' ? 'this month' : 'today'
+                            }}
+                        </div>
+                        <div
+                            class="text-2xl font-bold text-red-700 tabular-nums dark:text-red-400"
+                        >
+                            {{ rs(owner.dues.added) }}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-muted-foreground">
+                            Due received
+                            {{
+                                owner.range === 'month' ? 'this month' : 'today'
+                            }}
+                        </div>
+                        <div
+                            class="text-2xl font-bold text-green-700 tabular-nums dark:text-green-400"
+                        >
+                            {{ rs(owner.dues.received) }}
+                        </div>
+                    </div>
+                </div>
+                <div v-if="owner.dues.top.length" class="flex flex-wrap gap-2">
+                    <Link
+                        v-for="c in owner.dues.top"
+                        :key="c.id"
+                        :href="CustomerController.show(c.id).url"
+                        class="rounded-full border bg-background px-3 py-1 text-sm hover:bg-muted"
+                        >{{ c.name }} ·
+                        <b class="tabular-nums">{{ rs(c.balance) }}</b></Link
+                    >
+                </div>
+                <p v-else class="text-sm text-muted-foreground">
+                    Nobody owes anything.
+                </p>
+            </section>
 
             <div class="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
                 <section class="flex flex-col gap-3 rounded-xl border p-4">

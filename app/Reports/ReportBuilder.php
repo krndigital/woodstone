@@ -94,7 +94,7 @@ final class ReportBuilder
     private static function dailySales(Period $p): array
     {
         $days = [];
-        $blank = ['bills' => 0, 'subtotal' => 0, 'discount' => 0, 'service' => 0, 'vat' => 0, 'total' => 0, 'cash' => 0, 'qr' => 0, 'card' => 0, 'due' => 0, 'returns' => 0];
+        $blank = ['bills' => 0, 'subtotal' => 0, 'discount' => 0, 'service' => 0, 'vat' => 0, 'total' => 0, 'cash' => 0, 'qr' => 0, 'card' => 0, 'due' => 0, 'due_in' => 0, 'returns' => 0];
         foreach (DB::table('bills')->whereBetween('created_at', $p->between())->get(['id', 'created_at', 'subtotal', 'discount_amount', 'service_amount', 'vat_amount', 'total']) as $b) {
             $d = substr((string) $b->created_at, 0, 10);
             $days[$d] ??= ['date' => $d, ...$blank];
@@ -112,6 +112,12 @@ final class ReportBuilder
                 $days[$d][$method] += Money::toPaisa((string) $pay->amount);
             }
         }
+        // Old dues paid back that day (due receipts), apart from the day's bills.
+        foreach (DB::table('ledger_entries')->where('type', 'payment')->whereBetween('created_at', $p->between())->get(['created_at', 'amount']) as $in) {
+            $d = substr((string) $in->created_at, 0, 10);
+            $days[$d] ??= ['date' => $d, ...$blank];
+            $days[$d]['due_in'] -= Money::toPaisa((string) $in->amount);
+        }
         foreach (DB::table('sales_returns')->whereBetween('created_at', $p->between())->get(['created_at', 'amount']) as $ret) {
             $d = substr((string) $ret->created_at, 0, 10);
             $days[$d] ??= ['date' => $d, ...$blank];
@@ -119,10 +125,10 @@ final class ReportBuilder
         }
         ksort($days);
         $rows = array_values(array_map(fn (array $r): array => [...$r, 'bs' => BsDate::format(CarbonImmutable::parse($r['date'])), 'net' => $r['total'] - $r['returns']], $days));
-        $keys = ['bills', 'subtotal', 'discount', 'service', 'vat', 'total', 'cash', 'qr', 'card', 'due', 'returns', 'net'];
+        $keys = ['bills', 'subtotal', 'discount', 'service', 'vat', 'total', 'cash', 'qr', 'card', 'due', 'due_in', 'returns', 'net'];
 
         return [
-            'columns' => self::cols([['bs', 'Date (BS)'], ['date', 'Date (AD)'], ['bills', 'Bills', 'int'], ['subtotal', 'Subtotal', 'money'], ['discount', 'Discount', 'money'], ['service', 'Service', 'money'], ['vat', 'VAT', 'money'], ['total', 'Billed', 'money'], ['cash', 'Cash', 'money'], ['qr', 'QR', 'money'], ['card', 'Card', 'money'], ['due', 'On due', 'money'], ['returns', 'Returns', 'money'], ['net', 'Net sales', 'money']]),
+            'columns' => self::cols([['bs', 'Date (BS)'], ['date', 'Date (AD)'], ['bills', 'Bills', 'int'], ['subtotal', 'Subtotal', 'money'], ['discount', 'Discount', 'money'], ['service', 'Service', 'money'], ['vat', 'VAT', 'money'], ['total', 'Billed', 'money'], ['cash', 'Cash', 'money'], ['qr', 'QR', 'money'], ['card', 'Card', 'money'], ['due', 'On due', 'money'], ['due_in', 'Due received', 'money'], ['returns', 'Returns', 'money'], ['net', 'Net sales', 'money']]),
             'rows' => $rows,
             'totals' => self::sum($rows, $keys, 'bs'),
             'notes' => [],

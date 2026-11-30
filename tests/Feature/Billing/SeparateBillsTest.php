@@ -115,6 +115,36 @@ class SeparateBillsTest extends TestCase
         $this->assertSame(0, Bill::query()->count());
     }
 
+    public function test_due_needs_a_real_name_and_shows_on_dashboard_and_daily_report(): void
+    {
+        [$order, $momo, $beer] = $this->cabinOrder();
+        $cashier = User::factory()->role(Role::Cashier)->create();
+
+        // "Person 2" is a seat label, not a customer.
+        $this->actingAs($cashier)->post(route('billing.settle-separately', $order), ['parts' => [
+            ['payer' => 'Person 1', 'method' => 'cash', 'items' => [$momo->id => 3]],
+            ['payer' => 'Person 2', 'method' => 'cash', 'paid' => '100', 'items' => [$beer->id => 1]],
+        ]])->assertSessionHasErrors('parts.1.due_name');
+        $this->assertSame(0, Customer::query()->count());
+
+        $this->actingAs($cashier)->post(route('billing.settle-separately', $order), ['parts' => [
+            ['payer' => 'Person 1', 'method' => 'cash', 'items' => [$momo->id => 3]],
+            ['payer' => 'Person 2', 'method' => 'cash', 'paid' => '100', 'due_name' => 'Gita', 'items' => [$beer->id => 1]],
+        ]])->assertSessionHasNoErrors();
+        $gita = Customer::query()->where('name', 'Gita')->firstOrFail();
+
+        // She pays back 200 of the 450 later.
+        $this->actingAs($cashier)->post(route('customers.payments.store', $gita), ['method' => 'cash', 'amount' => '200.00'])->assertSessionHasNoErrors();
+
+        $owner = User::factory()->superAdmin()->create();
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->where('owner.dues.owed', 25000)->where('owner.dues.added', 45000)->where('owner.dues.received', 20000)
+            ->where('owner.dues.top.0.name', 'Gita'));
+        $today = now()->toDateString();
+        $this->actingAs($owner)->get(route('reports.show', ['daily-sales', 'from' => $today, 'to' => $today]))
+            ->assertInertia(fn ($page) => $page->where('data.rows.0.due', 45000)->where('data.rows.0.due_in', 20000));
+    }
+
     public function test_rules(): void
     {
         [$order, $momo] = $this->cabinOrder();

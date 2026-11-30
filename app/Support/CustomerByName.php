@@ -21,7 +21,8 @@ final class CustomerByName
             return $customerId;
         }
         $name = trim((string) $name);
-        if ($name === '') {
+        // "Person 1", "Shared", "Guest 2" are seat labels, not people: a due needs a real name.
+        if ($name === '' || preg_match('/^(person|guest|shared)\s*\d*$/i', $name) === 1) {
             return null;
         }
         if (mb_strlen($name) > 80) {

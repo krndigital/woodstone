@@ -77,8 +77,28 @@ class DashboardController extends Controller
         }
         usort($ways, fn (array $a, array $b): int => $b['amount'] <=> $a['amount']);
 
+        // Dues: who owes money now, what went on due and what came back in this period.
+        $owing = DB::table('ledger_entries')->join('customers', 'customers.id', '=', 'ledger_entries.customer_id')
+            ->groupBy('ledger_entries.customer_id', 'customers.name')
+            ->selectRaw('ledger_entries.customer_id as id, customers.name as name, SUM(ledger_entries.amount) as balance')
+            ->get()
+            ->map(fn (object $r): array => ['id' => (int) $r->id, 'name' => (string) $r->name, 'balance' => Money::fromDbSum($r->balance)])
+            ->filter(fn (array $r): bool => $r['balance'] > 0)
+            ->sortByDesc('balance')->values();
+        $received = 0;
+        foreach (DB::table('ledger_entries')->where('type', 'payment')->whereBetween('created_at', $period->between())->pluck('amount') as $a) {
+            $received -= Money::toPaisa((string) $a);
+        }
+
         return Inertia::render('Dashboard', [
             'owner' => [
+                'dues' => [
+                    'owed' => $owing->sum('balance'),
+                    'customers' => $owing->count(),
+                    'added' => $t['due'],
+                    'received' => $received,
+                    'top' => $owing->take(6)->all(),
+                ],
                 'range' => $range,
                 'kpis' => [
                     'sales' => $t['net'],
