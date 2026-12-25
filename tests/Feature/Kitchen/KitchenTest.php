@@ -85,4 +85,31 @@ class KitchenTest extends TestCase
 
         $this->actingAs($waiter)->patch(route('kitchen.items.bump', $line))->assertForbidden();
     }
+
+    public function test_ready_food_alerts_the_waiter_and_cashier_until_served(): void
+    {
+        [$order] = $this->sentOrder();
+        $cook = User::factory()->role(Role::Kitchen)->create();
+        foreach (Kot::query()->get() as $kot) {
+            $this->actingAs($cook)->patch(route('kitchen.kots.bump', $kot));
+        }
+        $waiter = User::query()->findOrFail($order->waiter_id);
+        $other = User::factory()->role(Role::Waiter)->create();
+        $cashier = User::factory()->role(Role::Cashier)->create();
+
+        $this->actingAs($waiter)->getJson(route('calls.pending'))->assertOk()
+            ->assertJsonPath('ready.0.order_id', $order->id)->assertJsonCount(3, 'ready.0.items');
+        $this->actingAs($cashier)->getJson(route('calls.pending'))->assertJsonCount(1, 'ready');
+        $this->actingAs($other)->getJson(route('calls.pending'))->assertJsonCount(0, 'ready');
+
+        // Guest, kitchen-only and unknown order.
+        $this->app['auth']->forgetGuards();
+        $this->patchJson(route('calls.ready.served', $order))->assertUnauthorized();
+        $this->actingAs($cook)->patchJson(route('calls.ready.served', $order))->assertForbidden();
+        $this->actingAs($waiter)->patchJson(route('calls.ready.served', 999999))->assertNotFound();
+
+        $this->actingAs($waiter)->patchJson(route('calls.ready.served', $order))->assertOk()->assertJsonPath('served', 3);
+        $this->assertSame(3, OrderItem::query()->where('status', 'served')->count());
+        $this->actingAs($cashier)->getJson(route('calls.pending'))->assertJsonCount(0, 'ready');
+    }
 }

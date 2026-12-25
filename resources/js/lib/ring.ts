@@ -15,7 +15,7 @@ export function configureRings(
 }
 /** Which ringtone slot a call uses: QR order, bill and kitchen have their own; else table or cabin. */
 function slot(type: string, place: string): string {
-    if (type === 'order' || type === 'bill' || type === 'ping') return type;
+    if (['order', 'bill', 'ping', 'ready', 'kot'].includes(type)) return type;
     return place === 'cabin' ? 'cabin' : 'table';
 }
 function playFile(url: string, times: number): boolean {
@@ -47,6 +47,8 @@ const MELODY: Record<string, number[]> = {
     help: [600, 900, 600, 900],
     ping: [988, 1319, 988, 1319],
     order: [784, 988, 1175, 1568, 1175, 1568],
+    ready: [1047, 1319, 1568, 2093, 1568, 2093], // food ready → waiter
+    kot: [659, 880, 659, 880, 1175, 1175], // new ticket → kitchen
 };
 
 /** Call from a tap: unlocks sound for the rest of the visit. */
@@ -54,9 +56,55 @@ export function unlockSound(): void {
     try {
         ctx ??= new AudioContext();
         void ctx.resume();
+        // A silent blip: some phones only really unlock after a sound is started in a tap.
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        g.gain.value = 0.0001;
+        o.connect(g).connect(ctx.destination);
+        o.start();
+        o.stop(ctx.currentTime + 0.05);
     } catch {
         /* no audio on this device */
     }
+    // Uploaded ringtones must also be started once from a tap before they can play later.
+    Object.values(custom).forEach((url) => {
+        let a = players.get(url);
+        if (!a) {
+            a = new Audio(url);
+            players.set(url, a);
+        }
+        const player = a;
+        player.muted = true;
+        void player
+            .play()
+            .then(() => {
+                player.pause();
+                player.currentTime = 0;
+                player.muted = false;
+            })
+            .catch(() => (player.muted = false));
+    });
+}
+
+/** True once sound is unlocked on this device (one tap anywhere after opening the app). */
+export function soundReady(): boolean {
+    return ctx !== null && ctx.state === 'running';
+}
+
+/** Unlock sound on the first tap or key press anywhere, on every page. */
+export function unlockOnFirstTouch(): void {
+    const go = (): void => {
+        unlockSound();
+        if (soundReady()) {
+            ['pointerdown', 'keydown', 'touchend'].forEach((e) =>
+                window.removeEventListener(e, go, true),
+            );
+        }
+        window.dispatchEvent(new Event('ws-sound'));
+    };
+    ['pointerdown', 'keydown', 'touchend'].forEach((e) =>
+        window.addEventListener(e, go, true),
+    );
 }
 
 /**
@@ -123,9 +171,23 @@ export function ring(type: string, repeats = 3, place: string = 'table'): void {
 /** Phone / desktop notification, shown even when this tab is in the background. */
 export function notify(title: string, body: string, tag: string): void {
     try {
-        if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification(title, { body, tag, requireInteraction: true });
+        if (
+            !('Notification' in window) ||
+            Notification.permission !== 'granted'
+        )
+            return;
+        const opts = { body, tag, requireInteraction: true, renotify: true };
+        // Android phones only show notifications through the service worker.
+        if (
+            'serviceWorker' in navigator &&
+            navigator.serviceWorker.controller
+        ) {
+            void navigator.serviceWorker.ready
+                .then((r) => r.showNotification(title, opts))
+                .catch(() => undefined);
+            return;
         }
+        new Notification(title, opts);
     } catch {
         /* notifications not supported here */
     }

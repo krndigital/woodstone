@@ -230,6 +230,7 @@ Route::middleware('auth')->group(function () {
         Route::get('pending', [ServiceCallController::class, 'pending'])->name('pending');
         Route::patch('{call}/accept', [ServiceCallController::class, 'accept'])->name('accept');
         Route::patch('{call}/done', [ServiceCallController::class, 'done'])->name('done');
+        Route::patch('ready/{order}/served', [ServiceCallController::class, 'served'])->name('ready.served');
         Route::post('orders/{guestOrder}/accept', [ServiceCallController::class, 'acceptOrder'])->name('orders.accept');
         Route::post('orders/{guestOrder}/reject', [ServiceCallController::class, 'rejectOrder'])->name('orders.reject');
     });

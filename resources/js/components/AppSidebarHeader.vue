@@ -39,8 +39,10 @@ async function enableAlerts(): Promise<void> {
     configureRings(page.props.alerts);
     unlockSound();
     // Test both: tables beep, cabins ring like a bell.
-    ring('waiter', 1, 'table');
-    setTimeout(() => ring('waiter', 1, 'cabin'), 1800);
+    if (can('pos.use')) {
+        ring('waiter', 1, 'table');
+        setTimeout(() => ring('waiter', 1, 'cabin'), 1800);
+    } else ring('kot', 1);
     alertsOn.value = (await askNotifications()) === 'granted';
 }
 function toggleTheme(): void {
@@ -60,7 +62,7 @@ function toggleTheme(): void {
         </div>
         <div class="ml-auto flex items-center gap-2">
             <button
-                v-if="can('pos.use')"
+                v-if="can('pos.use') || can('kitchen.view')"
                 type="button"
                 class="flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold hover:bg-muted"
                 :class="

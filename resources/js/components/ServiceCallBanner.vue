@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { BellRing, Check, ShoppingBag, X } from '@lucide/vue';
+import { BellRing, Check, ChefHat, ShoppingBag, Volume2, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ServiceCallController from '@/actions/App/Http/Controllers/Guest/ServiceCallController';
 import { usePermissions } from '@/composables/usePermissions';
 import { rs } from '@/lib/money';
-import { configureRings, notify, ring } from '@/lib/ring';
+import {
+    configureRings,
+    notify,
+    ring,
+    soundReady,
+    unlockSound,
+} from '@/lib/ring';
 
 type Call = {
     id: number;
@@ -33,6 +39,24 @@ watch(
     { immediate: true },
 );
 const calls = ref<Call[]>([]);
+type Ready = {
+    order_id: number;
+    label: string;
+    waiter: string | null;
+    ready_at: string | null;
+    items: string[];
+};
+const ready = ref<Ready[]>([]);
+const seenReady = new Map<number, string | null>();
+const soundOn = ref(false);
+function refreshSound(): void {
+    soundOn.value = soundReady();
+}
+function turnOnSound(): void {
+    unlockSound();
+    ring('ready', 1);
+    setTimeout(refreshSound, 300);
+}
 const now = ref(Date.now());
 const hidden = ref(false);
 const seen = new Set<number>();
@@ -53,8 +77,28 @@ async function load(): Promise<void> {
             },
         });
         if (!res.ok) return;
-        const data = (await res.json()) as { calls: Call[] };
+        const data = (await res.json()) as { calls: Call[]; ready?: Ready[] };
         calls.value = data.calls;
+        // Food ready from the kitchen: ring the waiter (and cashier/manager) until it is served.
+        ready.value = data.ready ?? [];
+        ready.value.forEach((r) => {
+            const isNew = seenReady.get(r.order_id) !== r.ready_at;
+            const age = r.ready_at
+                ? (Date.now() - new Date(r.ready_at).getTime()) / 1000
+                : 0;
+            if (isNew || Math.floor(age) % 60 < 15) {
+                ring('ready', isNew ? 3 : 1);
+                if (isNew)
+                    notify(
+                        `Food ready · ${r.label}`,
+                        r.items.join(', '),
+                        `ready-${r.order_id}`,
+                    );
+                hidden.value = false;
+            }
+            seenReady.set(r.order_id, r.ready_at);
+        });
+        refreshSound();
         now.value = Date.now();
         data.calls.forEach((c) => {
             const age = c.created_at
@@ -83,6 +127,20 @@ async function load(): Promise<void> {
     } catch {
         /* offline */
     }
+}
+
+async function served(r: Ready): Promise<void> {
+    busy.value = r.order_id;
+    await fetch(ServiceCallController.served(r.order_id).url, {
+        method: 'PATCH',
+        headers: {
+            Accept: 'application/json',
+            'X-XSRF-TOKEN': xsrf(),
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+    }).catch(() => undefined);
+    busy.value = null;
+    await load();
 }
 
 async function act(c: Call, action: 'accept' | 'done'): Promise<void> {
@@ -160,10 +218,15 @@ async function handleOrder(
 }
 
 const visible = computed(
-    () => can('pos.use') && calls.value.length > 0 && !hidden.value,
+    () =>
+        can('pos.use') &&
+        calls.value.length + ready.value.length > 0 &&
+        !hidden.value,
 );
 
 onMounted(() => {
+    refreshSound();
+    window.addEventListener('ws-sound', refreshSound);
     if (!can('pos.use')) return;
     void load();
     // Keeps checking in the background too, so notifications arrive with the tab hidden.
@@ -172,10 +235,22 @@ onMounted(() => {
         15000,
     );
 });
-onBeforeUnmount(() => clearInterval(timer));
+onBeforeUnmount(() => {
+    clearInterval(timer);
+    window.removeEventListener('ws-sound', refreshSound);
+});
 </script>
 
 <template>
+    <button
+        v-if="!soundOn && (can('pos.use') || can('kitchen.view'))"
+        type="button"
+        class="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2 bg-orange-600 px-4 py-3 text-base font-bold text-white shadow-lg"
+        @click="turnOnSound"
+    >
+        <Volume2 class="size-5" /> Sound is off · tap here to hear orders and
+        calls
+    </button>
     <div
         v-if="visible"
         class="fixed right-3 bottom-3 z-50 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-2"
@@ -186,12 +261,47 @@ onBeforeUnmount(() => clearInterval(timer));
             class="flex items-center justify-between rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-background"
         >
             <span class="flex items-center gap-1"
-                ><BellRing class="size-3.5" /> {{ calls.length }} guest
-                call(s)</span
+                ><BellRing class="size-3.5" /> {{ calls.length }} call(s) ·
+                {{ ready.length }} ready</span
             >
             <span v-if="error" class="text-red-300">{{ error }}</span>
             <button type="button" aria-label="Hide" @click="hidden = true">
                 <X class="size-3.5" />
+            </button>
+        </div>
+        <div
+            v-for="r in ready"
+            :key="'r' + r.order_id"
+            class="flex flex-col gap-2 rounded-xl border-2 border-green-600 bg-green-50 p-3 shadow-lg dark:bg-green-950/50"
+        >
+            <div class="flex items-center gap-2 text-lg font-bold">
+                <ChefHat class="size-5 text-green-700" /> Food ready ·
+                {{ r.label }}
+            </div>
+            <div class="text-sm">{{ r.items.join(', ') }}</div>
+            <div class="text-xs text-muted-foreground">
+                <template v-if="r.waiter">Waiter: {{ r.waiter }} · </template
+                >ready
+                {{
+                    r.ready_at
+                        ? Math.max(
+                              0,
+                              Math.round(
+                                  (now - new Date(r.ready_at).getTime()) /
+                                      60000,
+                              ),
+                          )
+                        : 0
+                }}
+                min ago
+            </div>
+            <button
+                type="button"
+                class="h-11 rounded-lg bg-green-700 font-bold text-white disabled:opacity-50"
+                :disabled="busy === r.order_id"
+                @click="served(r)"
+            >
+                <Check class="inline size-4" /> Taken to the table
             </button>
         </div>
         <div

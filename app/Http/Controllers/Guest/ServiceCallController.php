@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Guest;
 
 use App\Actions\Guest\HandleGuestOrder;
+use App\Enums\OrderItemStatus;
+use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Enums\TableStatus;
 use App\Http\Controllers\Controller;
 use App\Models\DiningTable;
 use App\Models\GuestOrder;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\ServiceCall;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\ItemEvents;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -55,7 +59,65 @@ class ServiceCallController extends Controller
                 ];
             })->values()->all();
 
-        return response()->json(['calls' => $calls, 'now' => now()->toIso8601String()]);
+        return response()->json(['calls' => $calls, 'ready' => $this->readyFood($user, $seesAll), 'now' => now()->toIso8601String()]);
+    }
+
+    /**
+     * Food the kitchen marked ready and nobody has served yet: the order's waiter sees their own,
+     * cashier and manager see every one (and a waiter sees any left waiting over 2 minutes).
+     *
+     * @return list<array{order_id: int, label: string, waiter: string|null, ready_at: string|null, items: list<string>}>
+     */
+    private function readyFood(User $user, bool $seesAll): array
+    {
+        $items = OrderItem::query()->with(['order.diningTable', 'order.waiter:id,name'])
+            ->where('status', OrderItemStatus::Ready)
+            ->where('ready_at', '>=', now()->subHours(3))
+            ->whereHas('order', fn ($o) => $o->where('status', OrderStatus::Open)
+                ->when(! $seesAll, fn ($q) => $q->where(fn ($w) => $w->where('waiter_id', $user->id)->orWhereNull('waiter_id'))))
+            ->orderBy('ready_at')->limit(60)->get();
+        if (! $seesAll) {
+            $items = $items->merge(OrderItem::query()->with(['order.diningTable', 'order.waiter:id,name'])
+                ->where('status', OrderItemStatus::Ready)->where('ready_at', '<=', now()->subMinutes(2))->where('ready_at', '>=', now()->subHours(3))
+                ->whereHas('order', fn ($o) => $o->where('status', OrderStatus::Open))->limit(60)->get())->unique('id');
+        }
+        $out = [];
+        foreach ($items->groupBy('order_id') as $orderId => $group) {
+            $latest = null;
+            $lines = [];
+            foreach ($group as $i) {
+                if ($i->ready_at !== null && ($latest === null || $i->ready_at->greaterThan($latest))) {
+                    $latest = $i->ready_at;
+                }
+                $lines[] = $i->quantity.' × '.$i->name;
+            }
+            $order = $group->firstOrFail()->order;
+            $out[] = [
+                'order_id' => (int) $orderId,
+                'label' => $order->label(),
+                'waiter' => $order->waiter?->name,
+                'ready_at' => $latest?->toIso8601String(),
+                'items' => $lines,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Waiter took the ready food to the table: every ready item of the order becomes served.
+     */
+    public function served(Request $request, Order $order): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $ids = $order->items()->where('status', OrderItemStatus::Ready)->pluck('id')->all();
+        if ($ids !== []) {
+            OrderItem::query()->whereIn('id', $ids)->update(['status' => OrderItemStatus::Served->value, 'served_at' => now()]);
+            ItemEvents::log($ids, 'served', $user->id);
+        }
+
+        return response()->json(['ok' => true, 'served' => count($ids)]);
     }
 
     public function accept(Request $request, ServiceCall $call): JsonResponse

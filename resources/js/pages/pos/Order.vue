@@ -117,6 +117,51 @@ const visibleItems = computed(() => {
 const topCategories = computed(() =>
     props.menu.categories.filter((c) => c.parent_id === null),
 );
+function topOf(i: MenuItem): number {
+    const cat = props.menu.categories.find((c) => c.id === i.category_id);
+    return cat?.parent_id ?? i.category_id;
+}
+/* Searching shows the chosen category's matches first, then the other categories just below. */
+const itemGroups = computed(() => {
+    if (search.value.trim() === '')
+        return [{ key: 'all', title: '', items: visibleItems.value }];
+    const byCat = new Map<number, MenuItem[]>();
+    visibleItems.value.forEach((i) => {
+        const t = topOf(i);
+        byCat.set(t, [...(byCat.get(t) ?? []), i]);
+    });
+    const order = topCategories.value
+        .map((c) => c.id)
+        .sort((a, b) =>
+            a === category.value ? -1 : b === category.value ? 1 : 0,
+        );
+    [...byCat.keys()].forEach((k) => order.includes(k) || order.push(k));
+    return order
+        .filter((id) => byCat.has(id))
+        .map((id, n) => ({
+            key: String(id),
+            title:
+                (n > 0 && category.value !== 'all' ? 'Also in ' : '') +
+                (props.menu.categories.find((c) => c.id === id)?.name ??
+                    'Other'),
+            items: byCat.get(id) ?? [],
+        }));
+});
+/* Compact tiles (no photo, smaller) fit many more items on screen; remembered per device. */
+const compact = ref(true);
+try {
+    compact.value = localStorage.getItem('ws-pos-view') !== 'photos';
+} catch {
+    /* storage blocked */
+}
+function setCompact(v: boolean): void {
+    compact.value = v;
+    try {
+        localStorage.setItem('ws-pos-view', v ? 'compact' : 'photos');
+    } catch {
+        /* storage blocked */
+    }
+}
 
 /* adding */
 const picking = ref<MenuItem | null>(null);
@@ -313,45 +358,66 @@ const STATUS_STYLE: Record<Line['status'], string> = {
     >
         <!-- menu -->
         <section class="flex min-w-0 flex-col gap-3">
-            <div class="flex items-center gap-2">
-                <Link
-                    :href="posIndex().url"
-                    class="flex size-11 items-center justify-center rounded-lg border"
-                    aria-label="Back to tables"
-                    ><ArrowLeft class="size-5"
-                /></Link>
-                <div class="relative flex-1">
-                    <Search
-                        class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                        v-model="search"
-                        class="h-11 pl-9"
-                        placeholder="Search item or code"
-                    />
+            <div
+                class="sticky top-0 z-20 -mx-1 flex flex-col gap-2 bg-background px-1 pt-1 pb-2"
+            >
+                <div class="flex items-center gap-2">
+                    <Link
+                        :href="posIndex().url"
+                        class="flex size-11 items-center justify-center rounded-lg border"
+                        aria-label="Back to tables"
+                        ><ArrowLeft class="size-5"
+                    /></Link>
+                    <div class="relative flex-1">
+                        <Search
+                            class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        />
+                        <Input
+                            v-model="search"
+                            class="h-11 pl-9"
+                            placeholder="Search item or code (all categories)"
+                        />
+                        <button
+                            v-if="search"
+                            type="button"
+                            class="absolute top-1/2 right-2 -translate-y-1/2 rounded px-2 text-sm text-muted-foreground"
+                            aria-label="Clear search"
+                            @click="search = ''"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                    <button
+                        type="button"
+                        class="h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold"
+                        :aria-label="compact ? 'Show photos' : 'Compact list'"
+                        @click="setCompact(!compact)"
+                    >
+                        {{ compact ? 'Photos' : 'Compact' }}
+                    </button>
                 </div>
-            </div>
-            <div class="flex gap-2 overflow-x-auto pb-1">
-                <button
-                    v-for="c in [
-                        { id: 'all' as const, name: 'All' },
-                        ...topCategories,
-                    ]"
-                    :key="c.id"
-                    type="button"
-                    class="h-10 shrink-0 rounded-full border px-4 text-sm font-semibold"
-                    :class="
-                        category === c.id
-                            ? 'border-foreground bg-foreground text-background'
-                            : 'hover:bg-muted'
-                    "
-                    @click="
-                        category = c.id;
-                        search = '';
-                    "
-                >
-                    {{ c.name }}
-                </button>
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                    <button
+                        v-for="c in [
+                            { id: 'all' as const, name: 'All' },
+                            ...topCategories,
+                        ]"
+                        :key="c.id"
+                        type="button"
+                        class="h-10 shrink-0 rounded-full border px-4 text-sm font-semibold"
+                        :class="
+                            category === c.id
+                                ? 'border-foreground bg-foreground text-background'
+                                : 'hover:bg-muted'
+                        "
+                        @click="
+                            category = c.id;
+                            search = '';
+                        "
+                    >
+                        {{ c.name }}
+                    </button>
+                </div>
             </div>
             <div
                 class="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/40 p-2"
@@ -401,50 +467,78 @@ const STATUS_STYLE: Record<Line['status'], string> = {
             <datalist id="pos-customer-names">
                 <option v-for="n in customerNames" :key="n" :value="n" />
             </datalist>
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                <button
-                    v-for="item in visibleItems"
-                    :key="item.id"
-                    type="button"
-                    class="flex min-h-20 flex-col items-start overflow-hidden rounded-xl border p-3 text-left transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                    :disabled="!item.orderable || addForm.processing"
-                    @click="tapItem(item)"
+            <p
+                v-if="search.trim() !== '' && itemGroups.length === 0"
+                class="p-4 text-center text-muted-foreground"
+            >
+                Nothing matches “{{ search }}”.
+            </p>
+            <template v-for="g in itemGroups" :key="g.key">
+                <h3
+                    v-if="g.title"
+                    class="mt-1 text-xs font-bold tracking-wide text-muted-foreground uppercase"
                 >
-                    <img
-                        v-if="item.image_url"
-                        :src="item.image_url"
-                        alt=""
-                        loading="lazy"
-                        class="-mx-3 -mt-3 mb-2 h-20 w-[calc(100%+1.5rem)] max-w-none object-cover"
-                    />
-                    <span
-                        class="flex w-full items-start gap-1.5 leading-tight font-semibold"
+                    {{ g.title }} ({{ g.items.length }})
+                </h3>
+                <div
+                    class="grid gap-2"
+                    :class="
+                        compact
+                            ? 'grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-6'
+                            : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4'
+                    "
+                >
+                    <button
+                        v-for="item in g.items"
+                        :key="item.id"
+                        type="button"
+                        class="flex flex-col items-start overflow-hidden rounded-xl border text-left transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                        :class="
+                            compact
+                                ? 'min-h-14 rounded-lg p-2 text-sm'
+                                : 'min-h-20 p-3'
+                        "
+                        :disabled="!item.orderable || addForm.processing"
+                        @click="tapItem(item)"
                     >
-                        <span
-                            class="mt-1 size-2.5 shrink-0 rounded-sm border"
-                            :class="
-                                item.is_veg
-                                    ? 'border-green-600 bg-green-500'
-                                    : 'border-red-700 bg-red-600'
-                            "
+                        <img
+                            v-if="item.image_url && !compact"
+                            :src="item.image_url"
+                            alt=""
+                            loading="lazy"
+                            class="-mx-3 -mt-3 mb-2 h-20 w-[calc(100%+1.5rem)] max-w-none object-cover"
                         />
-                        {{ item.name }}
-                    </span>
-                    <span
-                        class="mt-auto flex w-full justify-between pt-1 text-sm text-muted-foreground tabular-nums"
-                    >
-                        <span>{{ rs(item.price) }}</span>
                         <span
-                            v-if="!item.orderable"
-                            class="text-xs font-bold text-red-600"
-                            >Sold out</span
+                            class="flex w-full items-start gap-1.5 leading-tight font-semibold"
                         >
-                        <span v-else-if="item.modifiers.length" class="text-xs"
-                            >+ extras</span
+                            <span
+                                class="mt-1 size-2.5 shrink-0 rounded-sm border"
+                                :class="
+                                    item.is_veg
+                                        ? 'border-green-600 bg-green-500'
+                                        : 'border-red-700 bg-red-600'
+                                "
+                            />
+                            {{ item.name }}
+                        </span>
+                        <span
+                            class="mt-auto flex w-full justify-between pt-1 text-sm text-muted-foreground tabular-nums"
                         >
-                    </span>
-                </button>
-            </div>
+                            <span>{{ rs(item.price) }}</span>
+                            <span
+                                v-if="!item.orderable"
+                                class="text-xs font-bold text-red-600"
+                                >Sold out</span
+                            >
+                            <span
+                                v-else-if="item.modifiers.length"
+                                class="text-xs"
+                                >+ extras</span
+                            >
+                        </span>
+                    </button>
+                </div>
+            </template>
         </section>
 
         <!-- order -->

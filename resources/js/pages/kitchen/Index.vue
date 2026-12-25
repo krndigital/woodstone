@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { BellRing, CheckCheck, RefreshCw } from '@lucide/vue';
 import ServiceCallController from '@/actions/App/Http/Controllers/Guest/ServiceCallController';
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import KitchenController from '@/actions/App/Http/Controllers/Kitchen/KitchenController';
 import { Button } from '@/components/ui/button';
 import { minutesSince } from '@/lib/money';
+import { configureRings, notify, ring } from '@/lib/ring';
 import { index as kitchenIndex } from '@/routes/kitchen';
 
 type Item = {
@@ -39,6 +40,41 @@ const props = defineProps<{
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Kitchen', href: kitchenIndex() }] },
 });
+
+// New ticket → ring the kitchen; a ticket nobody has started rings again every minute.
+const pageProps = usePage();
+configureRings(pageProps.props.alerts);
+const seenKots = new Set<number>(props.kots.map((k) => k.id));
+let tick = 0;
+watch(
+    () => props.kots,
+    (kots) => {
+        tick++;
+        const fresh = kots.filter((k) => !seenKots.has(k.id));
+        fresh.forEach((k) => seenKots.add(k.id));
+        if (fresh.length) {
+            ring('kot', 3);
+            notify(
+                `New KOT · ${fresh.map((k) => k.order_label).join(', ')}`,
+                fresh
+                    .flatMap((k) =>
+                        k.items.map((i) => `${i.quantity} × ${i.name}`),
+                    )
+                    .join(', '),
+                `kot-${fresh[0].id}`,
+            );
+        } else if (
+            tick % 5 === 0 &&
+            kots.some(
+                (k) =>
+                    k.items.every((i) => i.status === 'sent') &&
+                    age(k.created_at) >= 2,
+            )
+        ) {
+            ring('kot', 1);
+        }
+    },
+);
 
 const now = ref(Date.now());
 let poll: ReturnType<typeof setInterval> | undefined;

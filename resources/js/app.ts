@@ -1,4 +1,5 @@
 import { createInertiaApp } from '@inertiajs/vue3';
+import { unlockOnFirstTouch } from '@/lib/ring';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
@@ -62,6 +63,9 @@ new MutationObserver(() => {
     subtree: true,
 });
 addTitles(document);
+
+// Sound for calls, orders and "food ready" unlocks on the first tap anywhere.
+unlockOnFirstTouch();
 
 // Installable on phones and tablets (waiter app). No offline caching.
 if (
