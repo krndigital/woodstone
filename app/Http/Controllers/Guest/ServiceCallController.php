@@ -95,7 +95,7 @@ class ServiceCallController extends Controller
             $out[] = [
                 'order_id' => (int) $orderId,
                 'label' => $order->label(),
-                'waiter' => $order->waiter?->name,
+                'waiter' => $order->waiter_id === null ? null : $order->waiter->name,
                 'ready_at' => $latest?->toIso8601String(),
                 'items' => $lines,
             ];

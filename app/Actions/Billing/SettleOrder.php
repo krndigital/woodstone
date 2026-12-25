@@ -254,7 +254,7 @@ final class SettleOrder
             foreach ($needsApproval as $reason) {
                 if (str_starts_with($reason, 'credit_limit:')) {
                     $customer = $customers[(int) substr($reason, 13)];
-                    Audit::record('dues.over_limit_approved', $customer, ['bill' => $bill->number, 'approved_by' => $approver?->username], $cashier);
+                    Audit::record('dues.over_limit_approved', $customer, ['bill' => $bill->number, 'approved_by' => $approver->username], $cashier);
                 }
             }
 

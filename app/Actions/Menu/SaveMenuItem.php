@@ -58,7 +58,7 @@ final class SaveMenuItem
                 $after = ['price' => $item->price, 'cost' => $item->cost, 'name' => $item->name];
                 Audit::record('menu.item_updated', $item, ['before' => $before, 'after' => $after]);
 
-                if ($before !== null && $before['price'] !== $item->price) {
+                if ($before['price'] !== $item->price) {
                     Audit::record('menu.price_changed', $item, ['old' => $before['price'], 'new' => $item->price]);
                 }
             }
