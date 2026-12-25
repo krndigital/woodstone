@@ -96,7 +96,7 @@ function save(): void {
                 of stock.
             </p>
         </div>
-        <div class="grid gap-4 lg:grid-cols-[360px_1fr]">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-[360px_1fr]">
             <div class="flex flex-col gap-2">
                 <Input
                     v-model="q"
@@ -165,7 +165,7 @@ function save(): void {
                 <div
                     v-for="(l, i) in form.lines"
                     :key="i"
-                    class="grid grid-cols-[1fr_120px_36px] items-start gap-2"
+                    class="grid grid-cols-[minmax(0,1fr)_120px_36px] items-start gap-2"
                 >
                     <select
                         v-model="l.stock_item_id"

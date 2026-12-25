@@ -240,13 +240,13 @@ function save(): void {
                 ></SheetHeader
             >
             <form class="flex flex-col gap-3 px-4" @submit.prevent="save">
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="sn">Name</Label
                     ><Input id="sn" v-model="form.name" /><InputError
                         :message="form.errors.name"
                     />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="sp">Phone</Label
                     ><Input
                         id="sp"
@@ -254,7 +254,7 @@ function save(): void {
                         inputmode="tel"
                     /><InputError :message="form.errors.phone" />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="span">PAN</Label
                     ><Input
                         id="span"
@@ -263,7 +263,7 @@ function save(): void {
                     /><InputError :message="form.errors.pan" />
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="scd">Credit days</Label
                         ><Input
                             id="scd"
@@ -273,7 +273,7 @@ function save(): void {
                             max="365"
                         /><InputError :message="form.errors.credit_days" />
                     </div>
-                    <div v-if="!current" class="grid gap-2">
+                    <div v-if="!current" class="grid grid-cols-1 gap-2">
                         <Label for="sob">Opening balance we owe (Rs)</Label
                         ><Input
                             id="sob"
@@ -283,7 +283,7 @@ function save(): void {
                         /><InputError :message="form.errors.opening_balance" />
                     </div>
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="sa">Address</Label
                     ><Input id="sa" v-model="form.address" />
                 </div>
@@ -312,14 +312,14 @@ function save(): void {
                     ></SheetHeader
                 >
                 <form class="flex flex-col gap-3 px-4" @submit.prevent="pay">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Amount (Rs)</Label
                         ><Input
                             v-model="payForm.amount"
                             inputmode="decimal"
                         /><InputError :message="payForm.errors.amount" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Paid from</Label
                         ><select
                             v-model="payForm.account_id"
@@ -334,7 +334,7 @@ function save(): void {
                             </option>
                         </select>
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Date</Label
                         ><Input
                             v-model="payForm.paid_on"

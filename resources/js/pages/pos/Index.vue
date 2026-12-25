@@ -341,7 +341,10 @@ const showDue = ref(false);
                 >
             </SheetHeader>
             <form class="flex flex-col gap-4 px-4" @submit.prevent="open">
-                <div v-if="form.type === 'dine_in'" class="grid gap-2">
+                <div
+                    v-if="form.type === 'dine_in'"
+                    class="grid grid-cols-1 gap-2"
+                >
                     <Label>Guests</Label>
                     <div class="flex flex-wrap gap-2">
                         <button
@@ -365,7 +368,7 @@ const showDue = ref(false);
                         "
                     />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="cname"
                         >Customer name
                         {{ form.type === 'dine_in' ? '(optional)' : '' }}</Label
@@ -373,7 +376,10 @@ const showDue = ref(false);
                     <Input id="cname" v-model="form.customer_name" />
                     <InputError :message="form.errors.customer_name" />
                 </div>
-                <div v-if="form.type !== 'dine_in'" class="grid gap-2">
+                <div
+                    v-if="form.type !== 'dine_in'"
+                    class="grid grid-cols-1 gap-2"
+                >
                     <Label for="cphone"
                         >Phone
                         {{
@@ -387,12 +393,15 @@ const showDue = ref(false);
                     />
                     <InputError :message="form.errors.customer_phone" />
                 </div>
-                <div v-if="form.type === 'delivery'" class="grid gap-2">
+                <div
+                    v-if="form.type === 'delivery'"
+                    class="grid grid-cols-1 gap-2"
+                >
                     <Label for="addr">Delivery address</Label>
                     <Input id="addr" v-model="form.delivery_address" />
                     <InputError :message="form.errors.delivery_address" />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="note">Note (optional)</Label>
                     <Input id="note" v-model="form.note" />
                 </div>

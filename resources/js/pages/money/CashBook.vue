@@ -123,11 +123,11 @@ function saveTransfer(): void {
                 </p>
             </div>
             <div class="ml-auto flex flex-wrap items-end gap-2">
-                <div class="grid gap-1">
+                <div class="grid grid-cols-1 gap-1">
                     <Label class="text-xs">From</Label
                     ><Input v-model="from" type="date" class="h-10" />
                 </div>
-                <div class="grid gap-1">
+                <div class="grid grid-cols-1 gap-1">
                     <Label class="text-xs">To</Label
                     ><Input v-model="to" type="date" class="h-10" />
                 </div>

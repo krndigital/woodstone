@@ -94,7 +94,7 @@ function printBill(id: number): void {
 <template>
     <Head :title="customer.name" />
     <div class="flex flex-col gap-4 p-4">
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
             <Link
                 :href="customersIndex().url"
                 class="flex size-11 items-center justify-center rounded-lg border"
@@ -111,7 +111,7 @@ function printBill(id: number): void {
                     }}{{ customer.is_active ? '' : ' · turned off' }}
                 </p>
             </div>
-            <div class="ml-auto flex gap-2">
+            <div class="ml-auto flex flex-wrap justify-end gap-2">
                 <a
                     :href="CustomerController.statement(customer.id).url"
                     target="_blank"

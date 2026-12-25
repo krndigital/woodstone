@@ -51,6 +51,13 @@ const seenReady = new Map<number, string | null>();
 const soundOn = ref(false);
 function refreshSound(): void {
     soundOn.value = soundReady();
+    // keep the bottom of the page reachable while the "sound is off" bar shows
+    const bar = !soundOn.value && (can('pos.use') || can('kitchen.view'));
+    document.body.style.paddingBottom = bar ? '64px' : '';
+    document.documentElement.style.setProperty(
+        '--sound-bar',
+        bar ? '64px' : '0px',
+    );
 }
 function turnOnSound(): void {
     unlockSound();

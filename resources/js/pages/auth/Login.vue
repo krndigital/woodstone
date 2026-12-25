@@ -43,8 +43,8 @@ defineProps<{
         v-slot="{ errors, processing }"
         class="flex flex-col gap-6"
     >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
+        <div class="grid grid-cols-1 gap-6">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="username">Username</Label>
                 <Input
                     id="username"
@@ -61,7 +61,7 @@ defineProps<{
                 <InputError :message="errors.username" />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="password">Password</Label>
                 <PasswordInput
                     id="password"

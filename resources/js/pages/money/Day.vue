@@ -62,7 +62,7 @@ const diff = (): number =>
             <p class="text-sm text-muted-foreground">
                 Count the cash in the drawer before the first sale.
             </p>
-            <div class="grid max-w-xs gap-2">
+            <div class="grid max-w-xs grid-cols-1 gap-2">
                 <Label for="o">Opening cash (Rs)</Label
                 ><Input
                     id="o"
@@ -91,7 +91,7 @@ const diff = (): number =>
                 }}
                 with {{ rs(open.opening_cash) }}.
             </p>
-            <div class="grid gap-3 sm:grid-cols-3">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div class="rounded-lg bg-muted p-3">
                     <div class="text-xs text-muted-foreground">
                         Cash expected in drawer
@@ -100,7 +100,7 @@ const diff = (): number =>
                         {{ rs(open.expected_cash) }}
                     </div>
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="c">Cash counted (Rs)</Label
                     ><Input
                         id="c"

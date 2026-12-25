@@ -91,7 +91,7 @@ function errorFor(key: string): string | undefined {
             </p>
         </div>
 
-        <div class="grid gap-4 lg:grid-cols-5">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <section
                 v-for="t in TYPES"
                 :key="t"
@@ -120,7 +120,7 @@ function errorFor(key: string): string | undefined {
 
         <section class="flex flex-col gap-3 rounded-xl border p-4">
             <h2 class="font-bold">Manual journal (corrections only)</h2>
-            <div class="grid gap-2 sm:grid-cols-[160px_1fr]">
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-[160px_1fr]">
                 <Input v-model="form.entry_date" type="date" :max="today" />
                 <Input
                     v-model="form.memo"
@@ -131,7 +131,7 @@ function errorFor(key: string): string | undefined {
             <div
                 v-for="(l, i) in form.lines"
                 :key="i"
-                class="grid grid-cols-[1fr_120px_120px_36px] gap-2"
+                class="grid grid-cols-[minmax(0,1fr)_120px_120px_36px] gap-2"
             >
                 <select
                     v-model="l.code"
@@ -231,7 +231,7 @@ function errorFor(key: string): string | undefined {
                                     <div
                                         v-for="(l, i) in j.lines"
                                         :key="i"
-                                        class="grid grid-cols-[1fr_120px_120px] gap-2 text-xs"
+                                        class="grid grid-cols-[minmax(0,1fr)_120px_120px] gap-2 text-xs"
                                     >
                                         <span>{{ l.code }} {{ l.name }}</span>
                                         <span class="text-right tabular-nums">{{

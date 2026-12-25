@@ -151,11 +151,11 @@ function toggleRecurring(r: Recurring): void {
                 </p>
             </div>
             <div class="ml-auto flex flex-wrap items-end gap-2">
-                <div class="grid gap-1">
+                <div class="grid grid-cols-1 gap-1">
                     <Label class="text-xs">From</Label
                     ><Input v-model="from" type="date" class="h-10" />
                 </div>
-                <div class="grid gap-1">
+                <div class="grid grid-cols-1 gap-1">
                     <Label class="text-xs">To</Label
                     ><Input v-model="to" type="date" class="h-10" />
                 </div>
@@ -292,7 +292,7 @@ function toggleRecurring(r: Recurring): void {
                     ></SheetHeader
                 >
                 <form class="flex flex-col gap-3 px-4" @submit.prevent="save">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Category</Label>
                         <div class="flex flex-wrap gap-1.5">
                             <button
@@ -314,14 +314,14 @@ function toggleRecurring(r: Recurring): void {
                             :message="form.errors.expense_category_id"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="d">Description</Label
                         ><Input id="d" v-model="form.description" /><InputError
                             :message="form.errors.description"
                         />
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label for="a">Amount (Rs)</Label
                             ><Input
                                 id="a"
@@ -329,7 +329,7 @@ function toggleRecurring(r: Recurring): void {
                                 inputmode="decimal"
                             /><InputError :message="form.errors.amount" />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label for="s">Date</Label
                             ><Input
                                 id="s"
@@ -339,7 +339,7 @@ function toggleRecurring(r: Recurring): void {
                             /><InputError :message="form.errors.spent_on" />
                         </div>
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Paid from</Label>
                         <select
                             v-model="form.account_id"
@@ -354,7 +354,7 @@ function toggleRecurring(r: Recurring): void {
                             </option>
                         </select>
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="r">Receipt photo (optional)</Label>
                         <input
                             id="r"

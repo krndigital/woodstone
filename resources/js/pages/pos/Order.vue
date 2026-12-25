@@ -270,6 +270,11 @@ function served(line: Line): void {
 }
 
 const sending = ref(false);
+function showTicket(): void {
+    document
+        .getElementById('order-ticket')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 function sendKot(): void {
     router.visit(PosController.sendKot(props.order.id), {
         preserveScroll: true,
@@ -354,7 +359,7 @@ const STATUS_STYLE: Record<Line['status'], string> = {
     <Head :title="order.label" />
 
     <div
-        class="grid min-h-[calc(100vh-4rem)] gap-4 p-4 lg:grid-cols-[1fr_400px]"
+        class="grid min-h-[calc(100vh-4rem)] grid-cols-1 gap-4 p-4 pb-24 md:grid-cols-[minmax(0,1fr)_340px] md:pb-4 lg:grid-cols-[minmax(0,1fr)_400px]"
     >
         <!-- menu -->
         <section class="flex min-w-0 flex-col gap-3">
@@ -484,8 +489,8 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                     class="grid gap-2"
                     :class="
                         compact
-                            ? 'grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-6'
-                            : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4'
+                            ? 'grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6'
+                            : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
                     "
                 >
                     <button
@@ -495,7 +500,7 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                         class="flex flex-col items-start overflow-hidden rounded-xl border text-left transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                         :class="
                             compact
-                                ? 'min-h-14 rounded-lg p-2 text-sm'
+                                ? 'min-h-14 rounded-lg p-2 text-[13px]'
                                 : 'min-h-20 p-3'
                         "
                         :disabled="!item.orderable || addForm.processing"
@@ -509,7 +514,7 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                             class="-mx-3 -mt-3 mb-2 h-20 w-[calc(100%+1.5rem)] max-w-none object-cover"
                         />
                         <span
-                            class="flex w-full items-start gap-1.5 leading-tight font-semibold"
+                            class="flex w-full min-w-0 items-start gap-1.5 leading-tight font-semibold break-words"
                         >
                             <span
                                 class="mt-1 size-2.5 shrink-0 rounded-sm border"
@@ -543,7 +548,8 @@ const STATUS_STYLE: Record<Line['status'], string> = {
 
         <!-- order -->
         <aside
-            class="flex flex-col gap-3 rounded-xl border p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)]"
+            id="order-ticket"
+            class="flex scroll-mt-4 flex-col gap-3 rounded-xl border p-4 md:sticky md:top-4 md:max-h-[calc(100vh-6rem)] md:overflow-y-auto"
         >
             <div class="flex items-start justify-between gap-2">
                 <div>
@@ -587,9 +593,9 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                     class="flex items-center gap-2 rounded-lg border p-2"
                 >
                     <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-x-2">
                             <span
-                                class="truncate font-semibold"
+                                class="line-clamp-2 min-w-0 font-semibold [overflow-wrap:anywhere]"
                                 :class="
                                     line.status === 'void'
                                         ? 'line-through opacity-60'
@@ -770,6 +776,33 @@ const STATUS_STYLE: Record<Line['status'], string> = {
                 >
             </div>
         </aside>
+        <!-- phone: the order is below the menu, so keep its total and Send KOT always in reach -->
+        <div
+            class="fixed inset-x-0 z-40 flex items-center gap-2 border-t bg-background p-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] md:hidden"
+            :style="{ bottom: 'var(--sound-bar, 0px)' }"
+        >
+            <button
+                type="button"
+                class="flex h-12 min-w-0 flex-1 flex-col items-start justify-center rounded-lg border px-3 text-left"
+                @click="showTicket"
+            >
+                <span class="truncate text-xs text-muted-foreground"
+                    >{{ order.label }} · view order ↓</span
+                >
+                <span class="text-base font-bold tabular-nums">{{
+                    rs(order.subtotal)
+                }}</span>
+            </button>
+            <Button
+                class="h-12 shrink-0 px-4 text-base"
+                :disabled="drafts.length === 0 || sending"
+                @click="sendKot"
+            >
+                <ChefHat class="size-5" /> Send KOT{{
+                    drafts.length ? ` (${drafts.length})` : ''
+                }}
+            </Button>
+        </div>
     </div>
 
     <!-- extras picker -->

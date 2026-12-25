@@ -131,7 +131,7 @@ function test(ev: AlertEvent): void {
                     ></span
                 >
             </label>
-            <div class="grid max-w-sm gap-2">
+            <div class="grid max-w-sm grid-cols-1 gap-2">
                 <Label for="vol">Ring volume: {{ form.ring_volume }}%</Label>
                 <input
                     id="vol"

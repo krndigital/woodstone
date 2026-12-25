@@ -628,7 +628,7 @@ function pay(): void {
             {{ c.phone ?? '' }}
         </option>
     </datalist>
-    <div class="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_420px]">
+    <div class="grid grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_420px]">
         <section class="flex min-w-0 flex-col gap-4">
             <div class="flex items-center gap-2">
                 <Link
@@ -883,7 +883,7 @@ function pay(): void {
 
             <!-- payers -->
             <div
-                class="grid gap-3"
+                class="grid grid-cols-1 gap-3"
                 :class="mode === 'single' ? '' : 'sm:grid-cols-2'"
             >
                 <div
@@ -909,7 +909,9 @@ function pay(): void {
                             >{{ i === 0 ? 'First part' : 'Rest' }}</span
                         >
                         <span v-else class="font-semibold">Payment</span>
-                        <div class="ml-auto flex items-center gap-1">
+                        <div
+                            class="ml-auto flex flex-wrap items-center justify-end gap-1"
+                        >
                             <span class="text-sm text-muted-foreground"
                                 >Rs</span
                             >

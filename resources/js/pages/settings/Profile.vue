@@ -41,7 +41,7 @@ const user = computed(() => page.props.auth.user);
             class="space-y-6"
             v-slot="{ errors, processing }"
         >
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="name">Name</Label>
                 <Input
                     id="name"
@@ -55,7 +55,7 @@ const user = computed(() => page.props.auth.user);
                 <InputError class="mt-2" :message="errors.name" />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="username">Username</Label>
                 <Input
                     id="username"
@@ -68,7 +68,7 @@ const user = computed(() => page.props.auth.user);
                 </p>
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="phone">Phone (optional)</Label>
                 <Input
                     id="phone"
@@ -82,7 +82,7 @@ const user = computed(() => page.props.auth.user);
                 <InputError class="mt-2" :message="errors.phone" />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="email">Email address (optional)</Label>
                 <Input
                     id="email"

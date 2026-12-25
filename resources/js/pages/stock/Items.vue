@@ -335,13 +335,13 @@ function openHistory(i: Item): void {
                     ></SheetHeader
                 >
                 <form class="flex flex-col gap-3 px-4" @submit.prevent="save">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="n">Name</Label
                         ><Input id="n" v-model="editForm.name" /><InputError
                             :message="editForm.errors.name"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Kind</Label>
                         <div class="grid grid-cols-3 gap-1.5">
                             <button
@@ -360,7 +360,7 @@ function openHistory(i: Item): void {
                             </button>
                         </div>
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="u">Base unit</Label>
                         <div class="flex flex-wrap gap-1.5">
                             <button
@@ -390,7 +390,7 @@ function openHistory(i: Item): void {
                         <InputError :message="editForm.errors.unit" />
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label for="pu">Bought in (optional)</Label
                             ><Input
                                 id="pu"
@@ -398,7 +398,7 @@ function openHistory(i: Item): void {
                                 placeholder="kg / carton / crate"
                             />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label for="pf">{{ editForm.unit }} in one</Label
                             ><Input
                                 id="pf"
@@ -414,7 +414,7 @@ function openHistory(i: Item): void {
                             editForm.errors.purchase_factor
                         "
                     />
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="r"
                             >Reorder when at or below ({{
                                 editForm.unit
@@ -474,7 +474,7 @@ function openHistory(i: Item): void {
                     <p class="text-xs text-muted-foreground">
                         {{ HELP[adjustForm.type] }}
                     </p>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="aq"
                             >{{
                                 adjustForm.type === 'count'
@@ -490,7 +490,7 @@ function openHistory(i: Item): void {
                     </div>
                     <div
                         v-if="adjustForm.type === 'opening'"
-                        class="grid gap-2"
+                        class="grid grid-cols-1 gap-2"
                     >
                         <Label for="ac"
                             >Cost per {{ current.unit }} (Rs, optional)</Label
@@ -500,7 +500,7 @@ function openHistory(i: Item): void {
                             inputmode="decimal"
                         /><InputError :message="adjustForm.errors.unit_cost" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="ar">Reason</Label
                         ><Input
                             id="ar"

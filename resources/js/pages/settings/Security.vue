@@ -81,7 +81,7 @@ defineOptions({
             class="space-y-6"
             v-slot="{ errors, processing }"
         >
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="current_password">Current password</Label>
                 <PasswordInput
                     id="current_password"
@@ -93,7 +93,7 @@ defineOptions({
                 <InputError :message="errors.current_password" />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="password">New password</Label>
                 <PasswordInput
                     id="password"
@@ -106,7 +106,7 @@ defineOptions({
                 <InputError :message="errors.password" />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="password_confirmation">Confirm password</Label>
                 <PasswordInput
                     id="password_confirmation"
@@ -152,7 +152,7 @@ defineOptions({
             v-slot="{ errors, processing }"
         >
             <div class="grid grid-cols-2 gap-3">
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="pin">New PIN</Label>
                     <Input
                         id="pin"
@@ -165,7 +165,7 @@ defineOptions({
                     />
                     <InputError :message="errors.pin" />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="pin_confirmation">Repeat PIN</Label>
                     <Input
                         id="pin_confirmation"
@@ -178,7 +178,7 @@ defineOptions({
                     />
                 </div>
             </div>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="pin_current_password">Your password</Label>
                 <PasswordInput
                     id="pin_current_password"

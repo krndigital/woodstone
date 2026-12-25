@@ -129,7 +129,7 @@ watch(
                             />
                         </div>
                         <div
-                            class="absolute inset-0 grid grid-rows-5 opacity-50"
+                            class="absolute inset-0 grid grid-cols-1 grid-rows-5 opacity-50"
                         >
                             <div
                                 v-for="i in 5"

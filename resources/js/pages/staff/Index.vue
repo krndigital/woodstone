@@ -191,7 +191,7 @@ function mark(): void {
                     This month so far: present / late / leave / absent
                 </p>
             </div>
-            <div class="ml-auto flex gap-2">
+            <div class="ml-auto flex flex-wrap justify-end gap-2">
                 <Link
                     :href="payroll().url"
                     class="flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-semibold"
@@ -378,21 +378,21 @@ function mark(): void {
                     class="flex flex-col gap-3 px-4 pb-6"
                     @submit.prevent="save"
                 >
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Name</Label
                         ><Input v-model="form.name" /><InputError
                             :message="form.errors.name"
                         />
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Position</Label
                             ><Input
                                 v-model="form.position"
                                 placeholder="Waiter, Cook…"
                             /><InputError :message="form.errors.position" />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Joined on</Label
                             ><Input
                                 v-model="form.joined_on"
@@ -401,19 +401,19 @@ function mark(): void {
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Phone</Label
                             ><Input
                                 v-model="form.phone"
                                 inputmode="tel"
                             /><InputError :message="form.errors.phone" />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Address</Label
                             ><Input v-model="form.address" />
                         </div>
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label
                             >Citizenship no.
                             {{
@@ -427,7 +427,7 @@ function mark(): void {
                         />
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Salary type</Label>
                             <select
                                 v-model="form.salary_type"
@@ -437,7 +437,7 @@ function mark(): void {
                                 <option value="daily">Daily</option>
                             </select>
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Amount (Rs)</Label
                             ><Input
                                 v-model="form.salary_amount"
@@ -448,15 +448,15 @@ function mark(): void {
                         </div>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Shift start</Label
                             ><Input v-model="form.shift_start" type="time" />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Shift end</Label
                             ><Input v-model="form.shift_end" type="time" />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label>Weekly off</Label>
                             <select
                                 v-model="form.weekly_off"
@@ -478,7 +478,7 @@ function mark(): void {
                             form.errors.shift_start || form.errors.shift_end
                         "
                     />
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label
                             >Attendance PIN (4 digits)
                             {{
@@ -491,7 +491,7 @@ function mark(): void {
                             autocomplete="off"
                         /><InputError :message="form.errors.attendance_pin" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Linked login (for sales per waiter)</Label>
                         <select
                             v-model="form.user_id"

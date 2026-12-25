@@ -192,7 +192,10 @@ const quick = computed(() =>
                     Signed in as {{ user.role_label }}.
                 </p>
             </div>
-            <div v-if="owner" class="ml-auto flex items-center gap-2">
+            <div
+                v-if="owner"
+                class="ml-auto flex flex-wrap items-center justify-end gap-2"
+            >
                 <div class="flex rounded-lg bg-muted p-1">
                     <button
                         v-for="r in ['today', 'month'] as const"
@@ -340,7 +343,7 @@ const quick = computed(() =>
                 </p>
             </section>
 
-            <div class="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
                 <section class="flex flex-col gap-3 rounded-xl border p-4">
                     <h2 class="font-bold">
                         Sales
@@ -585,7 +588,10 @@ const quick = computed(() =>
             </section>
         </template>
 
-        <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+            v-else
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
             <Link
                 v-for="q in quick"
                 :key="q.title"

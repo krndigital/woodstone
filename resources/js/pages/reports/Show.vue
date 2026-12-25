@@ -118,7 +118,7 @@ const rows = computed(() => {
                     {{ report.description }}
                 </p>
             </div>
-            <div class="ml-auto flex gap-2">
+            <div class="ml-auto flex flex-wrap justify-end gap-2">
                 <a
                     :href="ReportController.excel(report.key, query).url"
                     class="flex h-10 items-center gap-2 rounded-md border px-3 text-sm font-semibold"

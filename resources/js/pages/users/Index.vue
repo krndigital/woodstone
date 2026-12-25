@@ -460,7 +460,7 @@ function lastSeen(iso: string | null): string {
             </SheetHeader>
 
             <form class="flex flex-col gap-4 px-4 pb-6" @submit.prevent="save">
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="u-name">Full name</Label>
                     <Input
                         id="u-name"
@@ -470,7 +470,7 @@ function lastSeen(iso: string | null): string {
                     />
                     <InputError :message="form.errors.name" />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="u-username">Username</Label>
                     <Input
                         id="u-username"
@@ -514,7 +514,7 @@ function lastSeen(iso: string | null): string {
                     <InputError :message="form.errors.username" />
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="u-phone">Phone (optional)</Label>
                         <Input
                             id="u-phone"
@@ -523,13 +523,13 @@ function lastSeen(iso: string | null): string {
                         />
                         <InputError :message="form.errors.phone" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="u-email">Email (optional)</Label>
                         <Input id="u-email" v-model="form.email" type="email" />
                         <InputError :message="form.errors.email" />
                     </div>
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label>Role</Label>
                     <div
                         class="flex flex-wrap gap-2"
@@ -569,7 +569,7 @@ function lastSeen(iso: string | null): string {
                     </div>
                     <InputError :message="form.errors.role" />
                 </div>
-                <div v-if="!editing" class="grid gap-2">
+                <div v-if="!editing" class="grid grid-cols-1 gap-2">
                     <Label for="u-password">Temporary password</Label>
                     <div class="flex gap-2">
                         <Input
@@ -605,7 +605,7 @@ function lastSeen(iso: string | null): string {
                     </p>
                     <InputError :message="form.errors.password" />
                 </div>
-                <div v-if="roleCanUsePin" class="grid gap-2">
+                <div v-if="roleCanUsePin" class="grid grid-cols-1 gap-2">
                     <Label for="u-pin">{{
                         editing
                             ? 'New quick PIN (leave empty to keep)'
@@ -655,7 +655,7 @@ function lastSeen(iso: string | null): string {
                 class="flex flex-col gap-4 px-4 pb-6"
                 @submit.prevent="submitReset"
             >
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="r-password">Temporary password</Label>
                     <Input
                         id="r-password"

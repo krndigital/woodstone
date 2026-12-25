@@ -276,7 +276,7 @@ function addGroup(): void {
                 </option>
             </select>
             <form
-                class="ml-auto flex items-center gap-2"
+                class="ml-auto flex flex-wrap items-center justify-end gap-2"
                 @submit.prevent="addGroup"
             >
                 <Input
@@ -430,13 +430,13 @@ function addGroup(): void {
                     class="flex flex-col gap-3 px-4"
                     @submit.prevent="saveCustomer"
                 >
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="n">Name</Label
                         ><Input id="n" v-model="editForm.name" /><InputError
                             :message="editForm.errors.name"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="p">Phone</Label
                         ><Input
                             id="p"
@@ -444,7 +444,7 @@ function addGroup(): void {
                             inputmode="tel"
                         /><InputError :message="editForm.errors.phone" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="g">Group</Label>
                         <select
                             id="g"
@@ -461,7 +461,7 @@ function addGroup(): void {
                             </option>
                         </select>
                     </div>
-                    <div v-if="!current" class="grid gap-2">
+                    <div v-if="!current" class="grid grid-cols-1 gap-2">
                         <Label for="ob"
                             >Old due from before (Rs, optional)</Label
                         ><Input
@@ -473,7 +473,7 @@ function addGroup(): void {
                             :message="editForm.errors.opening_balance"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="l">Due limit (Rs)</Label>
                         <Input
                             id="l"
@@ -490,7 +490,7 @@ function addGroup(): void {
                         <InputError :message="editForm.errors.credit_limit" />
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label for="em">Email</Label
                             ><Input
                                 id="em"
@@ -498,7 +498,7 @@ function addGroup(): void {
                                 type="email"
                             /><InputError :message="editForm.errors.email" />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label for="ps">Preferred seat</Label
                             ><Input
                                 id="ps"
@@ -506,7 +506,7 @@ function addGroup(): void {
                                 placeholder="e.g. Cabin 2"
                             />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label for="bd">Birthday</Label
                             ><Input
                                 id="bd"
@@ -514,7 +514,7 @@ function addGroup(): void {
                                 type="date"
                             /><InputError :message="editForm.errors.birthday" />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid grid-cols-1 gap-2">
                             <Label for="an">Anniversary</Label
                             ><Input
                                 id="an"
@@ -525,7 +525,7 @@ function addGroup(): void {
                             />
                         </div>
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="no">Note</Label
                         ><Input id="no" v-model="editForm.note" />
                     </div>
@@ -575,7 +575,7 @@ function addGroup(): void {
                             {{ m.label }}
                         </button>
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="a">Amount (Rs)</Label
                         ><Input
                             id="a"
@@ -627,7 +627,7 @@ function addGroup(): void {
                     ></SheetHeader
                 >
                 <form class="flex flex-col gap-3 px-4" @submit.prevent="move">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="to">Move to</Label>
                         <select
                             id="to"
@@ -649,7 +649,7 @@ function addGroup(): void {
                         </select>
                         <InputError :message="moveForm.errors.to_customer_id" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="ma">Amount (Rs)</Label
                         ><Input
                             id="ma"
@@ -657,7 +657,7 @@ function addGroup(): void {
                             inputmode="decimal"
                         /><InputError :message="moveForm.errors.amount" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="mn">Reason</Label
                         ><Input id="mn" v-model="moveForm.note" /><InputError
                             :message="moveForm.errors.note"

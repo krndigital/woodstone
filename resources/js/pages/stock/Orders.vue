@@ -145,7 +145,7 @@ function print(o: Order): void {
             >
         </div>
 
-        <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <article
                 v-for="o in orders"
                 :key="o.id"
@@ -238,7 +238,7 @@ function print(o: Order): void {
             >
             <form class="flex flex-col gap-3 px-4 pb-6" @submit.prevent="save">
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Supplier</Label>
                         <select
                             v-model="form.supplier_id"
@@ -255,7 +255,7 @@ function print(o: Order): void {
                         </select>
                         <InputError :message="form.errors.supplier_id" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Needed by</Label
                         ><Input v-model="form.expected_on" type="date" />
                     </div>
@@ -263,7 +263,7 @@ function print(o: Order): void {
                 <div
                     v-for="(l, i) in form.lines"
                     :key="i"
-                    class="grid grid-cols-[1fr_90px_100px_36px] items-start gap-2"
+                    class="grid grid-cols-[minmax(0,1fr)_90px_100px_36px] items-start gap-2"
                 >
                     <select
                         v-model="l.stock_item_id"

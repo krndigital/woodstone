@@ -122,11 +122,11 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
             </p>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1.4fr_1fr]">
             <section class="flex flex-col gap-4 rounded-xl border p-5">
                 <h2 class="font-bold">Billing & tax</h2>
                 <div class="grid grid-cols-2 gap-4">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="svc">Service charge %</Label>
                         <Input
                             id="svc"
@@ -137,7 +137,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                             :message="form.errors.service_charge_percent"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="vat">VAT %</Label>
                         <Input
                             id="vat"
@@ -149,7 +149,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                         </p>
                         <InputError :message="form.errors.vat_percent" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="limit">Cashier discount limit %</Label>
                         <Input
                             id="limit"
@@ -167,7 +167,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                             "
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="credit">Default due limit (Rs)</Label>
                         <Input
                             id="credit"
@@ -178,7 +178,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                             :message="form.errors.default_credit_limit"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="fy">Fiscal year</Label>
                         <Input
                             id="fy"
@@ -205,7 +205,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                             </button>
                         </p>
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="fys">Fiscal year started on</Label>
                         <Input
                             id="fys"
@@ -308,7 +308,9 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
             </section>
         </div>
 
-        <section class="grid gap-4 rounded-xl border p-5 sm:grid-cols-3">
+        <section
+            class="grid grid-cols-1 gap-4 rounded-xl border p-5 sm:grid-cols-3"
+        >
             <h2 class="font-bold sm:col-span-3">Loyalty points and tiers</h2>
             <label class="flex items-center gap-2 text-sm sm:col-span-3"
                 ><input
@@ -318,7 +320,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                 />
                 Give loyalty points</label
             >
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="lp">Points per Rs 100 paid</Label
                 ><Input
                     id="lp"
@@ -328,7 +330,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                     max="100"
                 /><InputError :message="form.errors.loyalty_points_per_100" />
             </div>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="lv">1 point is worth (Rs)</Label
                 ><Input
                     id="lv"
@@ -336,7 +338,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                     inputmode="decimal"
                 /><InputError :message="form.errors.loyalty_point_value" />
             </div>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="le">Points expire after (days)</Label
                 ><Input
                     id="le"
@@ -345,7 +347,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                     min="30"
                 /><InputError :message="form.errors.loyalty_expiry_days" />
             </div>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="ts">Silver from (Rs spent in 12 months)</Label
                 ><Input
                     id="ts"
@@ -353,7 +355,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                     inputmode="decimal"
                 /><InputError :message="form.errors.tier_silver_spend" />
             </div>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="tg">Gold from (Rs spent in 12 months)</Label
                 ><Input
                     id="tg"
@@ -363,11 +365,13 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
             </div>
         </section>
 
-        <section class="grid gap-4 rounded-xl border p-5 sm:grid-cols-2">
+        <section
+            class="grid grid-cols-1 gap-4 rounded-xl border p-5 sm:grid-cols-2"
+        >
             <h2 class="font-bold sm:col-span-2">Logo and browser icon</h2>
-            <div class="flex items-center gap-4">
+            <div class="flex min-w-0 items-center gap-4">
                 <div
-                    class="flex size-20 items-center justify-center overflow-hidden rounded-xl border bg-white"
+                    class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white"
                 >
                     <img
                         v-if="logoUrl"
@@ -379,13 +383,13 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                         >No logo</span
                     >
                 </div>
-                <div class="flex flex-col gap-2 text-sm">
+                <div class="flex min-w-0 flex-col gap-2 text-sm">
                     <Label for="logo">Logo (sidebar, sign-in page, bill)</Label>
                     <input
                         id="logo"
                         type="file"
                         accept="image/png,image/jpeg,image/webp"
-                        class="text-sm"
+                        class="w-full min-w-0 text-sm"
                         @change="uploadBranding('logo', $event)"
                     />
                     <button
@@ -398,9 +402,9 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                     </button>
                 </div>
             </div>
-            <div class="flex items-center gap-4">
+            <div class="flex min-w-0 items-center gap-4">
                 <div
-                    class="flex size-20 items-center justify-center overflow-hidden rounded-xl border bg-white"
+                    class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white"
                 >
                     <img
                         v-if="faviconUrl"
@@ -412,7 +416,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                         >Default</span
                     >
                 </div>
-                <div class="flex flex-col gap-2 text-sm">
+                <div class="flex min-w-0 flex-col gap-2 text-sm">
                     <Label for="favicon"
                         >Favicon (browser tab icon, square PNG or ICO)</Label
                     >
@@ -420,7 +424,7 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
                         id="favicon"
                         type="file"
                         accept="image/png,image/x-icon,image/vnd.microsoft.icon,image/webp"
-                        class="text-sm"
+                        class="w-full min-w-0 text-sm"
                         @change="uploadBranding('favicon', $event)"
                     />
                     <button
@@ -442,31 +446,33 @@ function removeBranding(kind: 'logo' | 'favicon'): void {
             />
         </section>
 
-        <section class="grid gap-4 rounded-xl border p-5 sm:grid-cols-2">
+        <section
+            class="grid grid-cols-1 gap-4 rounded-xl border p-5 sm:grid-cols-2"
+        >
             <h2 class="font-bold sm:col-span-2">
                 Restaurant (printed on bills)
             </h2>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="name">Name</Label>
                 <Input id="name" v-model="form.restaurant_name" />
                 <InputError :message="form.errors.restaurant_name" />
             </div>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="address">Address</Label>
                 <Input id="address" v-model="form.address" />
                 <InputError :message="form.errors.address" />
             </div>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="pan">PAN (9 digits)</Label>
                 <Input id="pan" v-model="form.pan" inputmode="numeric" />
                 <InputError :message="form.errors.pan" />
             </div>
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="phone">Phone</Label>
                 <Input id="phone" v-model="form.phone" />
                 <InputError :message="form.errors.phone" />
             </div>
-            <div class="grid gap-2 sm:col-span-2">
+            <div class="grid grid-cols-1 gap-2 sm:col-span-2">
                 <Label for="footer">Bill footer</Label>
                 <Input id="footer" v-model="form.bill_footer" />
                 <InputError :message="form.errors.bill_footer" />

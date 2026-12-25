@@ -276,7 +276,7 @@ function save(): void {
             >
             <form class="flex flex-col gap-3 px-4 pb-6" @submit.prevent="save">
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Supplier</Label>
                         <select
                             v-model="form.supplier_id"
@@ -294,7 +294,7 @@ function save(): void {
                         </select>
                         <InputError :message="form.errors.supplier_id" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Against PO (optional)</Label>
                         <select
                             :value="form.purchase_order_id"
@@ -323,7 +323,7 @@ function save(): void {
                         </select>
                         <InputError :message="form.errors.purchase_order_id" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Date</Label
                         ><Input
                             v-model="form.purchased_on"
@@ -331,7 +331,7 @@ function save(): void {
                             :max="today"
                         /><InputError :message="form.errors.purchased_on" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Supplier bill no.</Label
                         ><Input v-model="form.supplier_bill_no" />
                     </div>
@@ -341,7 +341,7 @@ function save(): void {
                     <div
                         v-for="(l, i) in form.lines"
                         :key="i"
-                        class="grid grid-cols-[1fr_90px_110px_100px_36px] items-start gap-2"
+                        class="grid grid-cols-[minmax(0,1fr)_90px_110px_100px_36px] items-start gap-2"
                     >
                         <select
                             v-model="l.stock_item_id"
@@ -433,7 +433,7 @@ function save(): void {
                     ><span class="tabular-nums">{{ rs(total) }}</span>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Paid now (Rs)</Label
                         ><Input
                             v-model="form.paid_amount"
@@ -441,7 +441,7 @@ function save(): void {
                             placeholder="0"
                         /><InputError :message="form.errors.paid_amount" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Paid by</Label>
                         <select
                             v-model="form.paid_method"
@@ -455,7 +455,7 @@ function save(): void {
                         <InputError :message="form.errors.paid_method" />
                     </div>
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label
                         >Pay the rest by (optional; default = supplier credit
                         days)</Label

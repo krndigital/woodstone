@@ -89,7 +89,7 @@ function when(iso: string | null): string {
                 class="flex flex-wrap items-end gap-3"
                 @submit.prevent="register"
             >
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="t-name">Name for this device</Label>
                     <Input
                         id="t-name"

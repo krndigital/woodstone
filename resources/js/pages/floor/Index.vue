@@ -195,7 +195,7 @@ function saveTable(): void {
                     {{ counts.all }} in use · updates every 15 seconds
                 </p>
             </div>
-            <div class="ml-auto flex items-center gap-2">
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
                 <Button
                     variant="outline"
                     size="sm"
@@ -326,14 +326,14 @@ function saveTable(): void {
             </section>
         </template>
 
-        <div v-else class="grid gap-6 lg:grid-cols-2">
+        <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section class="flex flex-col gap-3 rounded-xl border p-4">
                 <h2 class="text-lg font-bold">Zones</h2>
                 <form
                     class="flex flex-wrap items-end gap-2"
                     @submit.prevent="saveZone"
                 >
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="z-name">{{
                             zoneEditing ? 'Rename zone' : 'New zone'
                         }}</Label>
@@ -412,7 +412,7 @@ function saveTable(): void {
                     class="grid grid-cols-2 gap-2 sm:grid-cols-3"
                     @submit.prevent="saveTable"
                 >
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="t-code">Code</Label>
                         <Input
                             id="t-code"
@@ -422,7 +422,7 @@ function saveTable(): void {
                             placeholder="G9"
                         />
                     </div>
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="t-zone">Zone</Label>
                         <select
                             id="t-zone"
@@ -446,7 +446,7 @@ function saveTable(): void {
                             </option>
                         </select>
                     </div>
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="t-kind">Type</Label>
                         <select
                             id="t-kind"
@@ -457,7 +457,7 @@ function saveTable(): void {
                             <option value="cabin">Wooden cabin</option>
                         </select>
                     </div>
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="t-seats">Seats</Label>
                         <Input
                             id="t-seats"
@@ -468,7 +468,7 @@ function saveTable(): void {
                             class="h-10"
                         />
                     </div>
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="t-min">Minimum spend (Rs)</Label>
                         <Input
                             id="t-min"

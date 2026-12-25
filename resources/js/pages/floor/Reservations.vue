@@ -127,7 +127,7 @@ function close(r: Booking, status: 'cancelled' | 'no_show'): void {
             >
         </div>
 
-        <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <article
                 v-for="r in upcoming"
                 :key="r.id"
@@ -207,7 +207,7 @@ function close(r: Booking, status: 'cancelled' | 'no_show'): void {
                 ></SheetHeader
             >
             <form class="flex flex-col gap-3 px-4 pb-6" @submit.prevent="save">
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label>Table / cabin</Label>
                     <select
                         v-model="form.dining_table_id"
@@ -220,26 +220,26 @@ function close(r: Booking, status: 'cancelled' | 'no_show'): void {
                     </select>
                     <InputError :message="form.errors.dining_table_id" />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label>Name</Label><Input v-model="form.name" /><InputError
                         :message="form.errors.name"
                     />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label>Phone</Label
                     ><Input v-model="form.phone" inputmode="tel" /><InputError
                         :message="form.errors.phone"
                     />
                 </div>
-                <div class="grid grid-cols-[1fr_90px] gap-2">
-                    <div class="grid gap-2">
+                <div class="grid grid-cols-[minmax(0,1fr)_90px] gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Date and time</Label
                         ><Input
                             v-model="form.reserved_at"
                             type="datetime-local"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Guests</Label
                         ><Input
                             v-model.number="form.guests"
@@ -252,7 +252,7 @@ function close(r: Booking, status: 'cancelled' | 'no_show'): void {
                     :message="form.errors.reserved_at || form.errors.guests"
                 />
                 <div v-if="can.money" class="grid grid-cols-2 gap-2">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Advance (Rs)</Label
                         ><Input
                             v-model="form.advance"
@@ -260,7 +260,7 @@ function close(r: Booking, status: 'cancelled' | 'no_show'): void {
                             placeholder="0"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label>Paid by</Label>
                         <select
                             v-model="form.advance_method"

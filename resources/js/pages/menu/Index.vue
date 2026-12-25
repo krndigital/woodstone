@@ -390,7 +390,7 @@ function saveStation(): void {
                     prices shown with VAT 0% and service charge 0%
                 </p>
             </div>
-            <div class="ml-auto flex items-center gap-2">
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
                 <div v-if="can.manage" class="flex rounded-lg bg-muted p-1">
                     <button
                         type="button"
@@ -714,14 +714,14 @@ function saveStation(): void {
         </template>
 
         <!-- Categories & stations -->
-        <div v-else class="grid gap-6 lg:grid-cols-2">
+        <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section class="flex flex-col gap-3 rounded-xl border p-4">
                 <h2 class="text-lg font-bold">Categories</h2>
                 <form
                     class="flex flex-wrap items-end gap-2"
                     @submit.prevent="saveCategory"
                 >
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="c-name">{{
                             catEditing ? 'Rename' : 'New category'
                         }}</Label>
@@ -732,7 +732,7 @@ function saveStation(): void {
                             required
                         />
                     </div>
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="c-parent">Inside</Label>
                         <select
                             id="c-parent"
@@ -831,7 +831,7 @@ function saveStation(): void {
                     class="flex flex-wrap items-end gap-2"
                     @submit.prevent="saveStation"
                 >
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="s-name">{{
                             stationEditing ? 'Rename' : 'New station'
                         }}</Label>
@@ -842,7 +842,7 @@ function saveStation(): void {
                             required
                         />
                     </div>
-                    <div class="grid gap-1">
+                    <div class="grid grid-cols-1 gap-1">
                         <Label for="s-kind">Type</Label>
                         <select
                             id="s-kind"
@@ -978,12 +978,12 @@ function saveStation(): void {
                 </div>
 
                 <div class="grid grid-cols-3 gap-3">
-                    <div class="col-span-2 grid gap-2">
+                    <div class="col-span-2 grid grid-cols-1 gap-2">
                         <Label for="m-name">Name</Label>
                         <Input id="m-name" v-model="form.name" required />
                         <InputError :message="form.errors.name" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="m-code">Code</Label>
                         <Input
                             id="m-code"
@@ -997,7 +997,7 @@ function saveStation(): void {
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="m-cat">Category</Label>
                         <select
                             id="m-cat"
@@ -1023,7 +1023,7 @@ function saveStation(): void {
                         </select>
                         <InputError :message="form.errors.category_id" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="m-station">Prepared at</Label>
                         <select
                             id="m-station"
@@ -1045,7 +1045,7 @@ function saveStation(): void {
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="m-price">Selling price (Rs)</Label>
                         <Input
                             id="m-price"
@@ -1055,7 +1055,7 @@ function saveStation(): void {
                         />
                         <InputError :message="form.errors.price" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-2">
                         <Label for="m-cost">Cost per plate (Rs)</Label>
                         <Input
                             id="m-cost"
@@ -1085,7 +1085,7 @@ function saveStation(): void {
                     <span>Margin {{ liveMargin.percent }}%</span>
                 </div>
 
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="m-desc"
                         >Description (shown on the QR menu)</Label
                     >
@@ -1144,7 +1144,7 @@ function saveStation(): void {
                     >
                 </div>
 
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <Label>Sold only between (optional)</Label>
                     <div class="flex items-center gap-2">
                         <Input
@@ -1180,7 +1180,7 @@ function saveStation(): void {
                     />
                 </div>
 
-                <div class="grid gap-2">
+                <div class="grid grid-cols-1 gap-2">
                     <div class="flex items-center">
                         <Label>Extras (e.g. extra sauce +Rs 20)</Label>
                         <Button
